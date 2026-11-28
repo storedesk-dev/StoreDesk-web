@@ -98,6 +98,17 @@ export function edgeTunnelState(store: Record<string, unknown>): EdgeTunnelState
 }
 
 /** Whether another store already holds this hostname label. */
+/**
+ * The label a store's tunnel is created under, before -2, -3 … are added. From the store's name,
+ * except for a store made in the customer portal: its name was typed by a stranger and becomes a
+ * public hostname, so its id is used instead (`st-<10 hex>`).
+ */
+export function baseTunnelLabel(store: { storeId?: unknown; name?: unknown; createdVia?: unknown }): string {
+  const storeId = String(store.storeId ?? "");
+  if (store.createdVia === "portal") return toDnsLabel(`st-${storeId.replace(/^store_/, "").slice(0, 10)}`);
+  return toDnsLabel(String(store.name ?? "")) || toDnsLabel(storeId);
+}
+
 export async function tunnelLabelInUse(label: string, exceptStoreId: string): Promise<boolean> {
   await connectDb();
   return Boolean(await TenantStoreModel.exists({ tunnelLabel: label, storeId: { $ne: exceptStoreId } }));

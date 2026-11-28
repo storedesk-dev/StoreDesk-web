@@ -11,6 +11,21 @@ import type { NextConfig } from "next";
  * - The public org-tag lookup, the one route that allowed any origin, is gone:
  *   phones sign in by email (D-18).
  */
-const nextConfig: NextConfig = {};
+const nextConfig: NextConfig = {
+  /**
+   * Pages folded into others by the 2026-11 site redesign (docs/design/site-redesign-2026-11.md).
+   * Permanent, so search engines move the old addresses' ranking to the new ones; each lands on the
+   * section that replaced it.
+   */
+  async redirects() {
+    return [
+      { source: "/contact", destination: "/about#contact", permanent: true },
+      { source: "/product/desktop", destination: "/product#desktop", permanent: true },
+      { source: "/product/mobile", destination: "/product#mobile", permanent: true },
+      { source: "/product/service", destination: "/product#where-it-runs", permanent: true },
+      { source: "/how-it-works", destination: "/product#where-it-runs", permanent: true }
+    ];
+  }
+};
 
 export default nextConfig;

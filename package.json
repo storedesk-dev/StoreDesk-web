@@ -10,7 +10,8 @@
     "test": "vitest run",
     "ci": "npm run lint && npm run test && npm run build",
     "deploy": "npm run ci && vercel --prod",
-    "dev:local": "tsx scripts/dev-local.ts"
+    "dev:local": "tsx scripts/dev-local.ts",
+    "dev:demo": "DEV_LOCAL_DATA_DIR=.local/demo tsx scripts/dev-local.ts"
   },
   "dependencies": {
     "argon2": "^0.45.1",

@@ -163,7 +163,7 @@ export function LicenseFormDialog({
       });
       onClose();
     } catch (e) {
-      setError(errorMessage(e, "Couldn't save the license."));
+      setError(errorMessage(e, "Couldn't save the licence."));
     } finally {
       setBusy(false);
     }
@@ -173,8 +173,8 @@ export function LicenseFormDialog({
   const title =
     mode === "store"
       ? single
-        ? `Issue a license to ${single.name}`
-        : "Issue a store license"
+        ? `Issue a licence to ${single.name}`
+        : "Issue a store licence"
       : `Edit ${license?.licenseNumber ?? "license"}`;
 
   return (
@@ -190,7 +190,7 @@ export function LicenseFormDialog({
             Cancel
           </Button>
           <Button variant="primary" type="submit" form="license-form" busy={busy} disabled={!valid}>
-            {mode === "edit" ? "Save" : "Issue license"}
+            {mode === "edit" ? "Save" : "Issue licence"}
           </Button>
         </>
       }
@@ -215,7 +215,7 @@ export function LicenseFormDialog({
                   ))}
                 </Select>
               ) : (
-                <p className="text-sm text-slate-600">Every store already has its license.</p>
+                <p className="text-sm text-slate-600">Every store already has its licence.</p>
               )
             }
           </Field>
@@ -367,7 +367,7 @@ export function useLicenseActions(orgId: string, license: License, onChanged: ()
       toast(`${license.licenseNumber} resumed`, "success");
       onChanged();
     } catch (e) {
-      toast(errorMessage(e, "Couldn't resume the license."), "error");
+      toast(errorMessage(e, "Couldn't resume the licence."), "error");
     } finally {
       setResuming(false);
     }
@@ -405,7 +405,7 @@ export function useLicenseActions(orgId: string, license: License, onChanged: ()
         open={open === "suspend"}
         onClose={close}
         title={`Suspend ${license.licenseNumber}?`}
-        confirmLabel="Suspend license"
+        confirmLabel="Suspend licence"
         destructive
         onConfirm={async () => {
           await api.updateLicense(orgId, license.licenseId, { status: "suspended" });
@@ -414,7 +414,7 @@ export function useLicenseActions(orgId: string, license: License, onChanged: ()
         }}
       >
         <p>
-          {covers} {verb("loses", "lose")} the license. PCs keep working offline for {plural(license.offlineGraceDays, "day")}, then stop,
+          {covers} {verb("loses", "lose")} the licence. PCs keep working offline for {plural(license.offlineGraceDays, "day")}, then stop,
           and no new setup keys can be issued. Resume at any time.
         </p>
       </ConfirmDialog>
@@ -422,7 +422,7 @@ export function useLicenseActions(orgId: string, license: License, onChanged: ()
         open={open === "cancel"}
         onClose={close}
         title={`Cancel ${license.licenseNumber}?`}
-        confirmLabel="Cancel license"
+        confirmLabel="Cancel licence"
         destructive
         typeToConfirm={license.licenseNumber}
         onConfirm={async () => {
@@ -432,7 +432,7 @@ export function useLicenseActions(orgId: string, license: License, onChanged: ()
         }}
       >
         <p>
-          {covers} {verb("becomes", "become")} Unlicensed: PCs can&apos;t activate and sign-in is refused. A cancelled license can&apos;t be
+          {covers} {verb("is", "are")} left with no licence: PCs can&apos;t activate and sign-in is refused. A cancelled licence can&apos;t be
           renewed — you would issue a new one.
         </p>
       </ConfirmDialog>
@@ -474,7 +474,7 @@ export function LicenseCard({
       title={
         <span className="flex flex-wrap items-center gap-2">
           {title}
-          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[12.5px] text-[#111827]">{license.licenseNumber}</code>
+          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[12.5px] text-[var(--ink)]">{license.licenseNumber}</code>
           <span className="font-semibold text-slate-500">{PLAN_LABEL[license.plan] ?? license.plan}</span>
           <LicenseStatusChip status={license.status} />
         </span>
@@ -499,7 +499,7 @@ export function LicenseCard({
             </Button>
             {allowCancel ? (
               <Button size="sm" variant="danger-ghost" onClick={actions.cancel}>
-                Cancel license
+                Cancel licence
               </Button>
             ) : null}
           </>
@@ -521,7 +521,7 @@ export function LicenseCard({
                       {license.scope === "organization" ? <span className="text-slate-500">Every store:</span> : null}
                       {license.coveredStores.map((s, i) => (
                         <span key={s.storeId}>
-                          <Link href={storeHref(s.storeId, "license")} className="font-semibold hover:text-[#0E43D8] hover:underline">
+                          <Link href={storeHref(s.storeId, "setup")} className="font-semibold hover:text-[var(--blue-ink)] hover:underline">
                             {s.name}
                           </Link>
                           {i < license.coveredStores.length - 1 ? "," : ""}

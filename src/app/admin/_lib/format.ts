@@ -1,4 +1,8 @@
-/** Small formatting helpers for the admin console. Dates are shown in the operator's local time. */
+/**
+ * Small formatting helpers for the admin console. Licence dates are calendar days and read in UTC
+ * (`formatDate`, `daysUntil`), so a licence ends on the same day for every operator. Event
+ * timestamps (activity, sign-ins, "created") are in the operator's local time.
+ */
 
 function toDate(value: string | Date | null | undefined): Date | null {
   if (!value) return null;
@@ -8,18 +12,28 @@ function toDate(value: string | Date | null | undefined): Date | null {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** 2026-09-12 */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAY_MS = 86_400_000;
+
+/** A licence date, as its UTC calendar day: "Jan 1, 2026". */
 export function formatDate(value: string | Date | null | undefined): string {
+  const d = toDate(value);
+  if (!d) return "—";
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}
+
+/** An event's day in local time: 2026-09-12. */
+export function formatLocalDate(value: string | Date | null | undefined): string {
   const d = toDate(value);
   if (!d) return "—";
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** 2026-09-12 10:14 */
+/** An event, in local time: 2026-09-12 10:14. */
 export function formatDateTime(value: string | Date | null | undefined): string {
   const d = toDate(value);
   if (!d) return "—";
-  return `${formatDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${formatLocalDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** 09-12 10:14 — for dense activity lists in the current year. */
@@ -30,11 +44,16 @@ export function formatShortDateTime(value: string | Date | null | undefined): st
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Whole days from now until `value`; negative once it has passed. */
-export function daysUntil(value: string | Date | null | undefined): number | null {
+const utcDay = (d: Date) => Math.floor(d.getTime() / DAY_MS);
+
+/**
+ * Calendar days (UTC) from today until a licence date: 0 on the day itself, negative once it has
+ * passed. `now` is for tests.
+ */
+export function daysUntil(value: string | Date | null | undefined, now: Date = new Date()): number | null {
   const d = toDate(value);
   if (!d) return null;
-  return Math.ceil((d.getTime() - Date.now()) / 86_400_000);
+  return utcDay(d) - utcDay(now);
 }
 
 export function daysLeftLabel(value: string | Date | null | undefined): string {
@@ -57,7 +76,7 @@ export function relativeTime(value: string | Date | null | undefined): string {
   if (hours < 48) return `${hours} h ago`;
   const days = Math.round(hours / 24);
   if (days < 60) return `${days} d ago`;
-  return formatDate(d);
+  return formatLocalDate(d);
 }
 
 export function plural(n: number, word: string, pluralWord = `${word}s`): string {
@@ -112,4 +131,18 @@ export const US_TIME_ZONES: Array<{ value: string; label: string }> = [
 export function timeZoneLabel(value: string | null | undefined): string {
   if (!value) return "—";
   return US_TIME_ZONES.find((tz) => tz.value === value)?.label ?? value;
+}
+
+/** A date input's "2026-11-27" as the start of that day in the operator's time, as an ISO instant. */
+export function dayStartIso(day: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day.trim());
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0).toISOString();
+}
+
+/** The last millisecond of that day in the operator's time, so "to" includes the whole day. */
+export function dayEndIso(day: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day.trim());
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999).toISOString();
 }

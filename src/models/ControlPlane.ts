@@ -142,6 +142,11 @@ const StoreSettingsSchema = new Schema(
       moneyOrder: { type: Boolean, default: null },
       prepaidGift: { type: Boolean, default: null }
     },
+    // Whether the store runs StoreDesk Desktop and the StoreDesk Service. On unless the owner
+    // chose "Lottery only" in the portal; a missing value reads as on (normalizeStoreSettings).
+    storedesk: {
+      appEnabled: { type: Boolean, default: true }
+    },
     lottery: {
       // The recording choices are "Coming soon"; null until one ships.
       setupMode: { type: String, default: null },
@@ -169,6 +174,39 @@ const StoreSettingsSchema = new Schema(
   { _id: false }
 );
 
+/**
+ * A store owner's "Apply for a licence" from the customer portal. One per store, at most one open:
+ * staff grant the licence in the admin, which closes it (`closedAt`) or clears it. Open means
+ * `requestedAt` set and `closedAt` missing.
+ */
+export const LICENSE_REQUEST_PLANS = ["standard", "custom"] as const;
+export const LICENSE_REQUEST_TERMS = ["1y", "5y", "other"] as const;
+export const LICENSE_REQUEST_NOTE_MAX = 500;
+const LicenseRequestSchema = new Schema(
+  {
+    requestedAt: { type: Date, required: true },
+    /** The appUserId of the owner who asked. */
+    requestedBy: { type: String, required: true },
+    plan: { type: String, enum: LICENSE_REQUEST_PLANS, required: true },
+    term: { type: String, enum: LICENSE_REQUEST_TERMS, required: true },
+    note: { type: String, trim: true, maxlength: LICENSE_REQUEST_NOTE_MAX },
+    closedAt: Date
+  },
+  { _id: false }
+);
+
+/** The address in parts, from the portal's form. `address` stays the one-line form; the portal writes both. */
+const AddressPartsSchema = new Schema(
+  {
+    line1: { type: String, trim: true },
+    city: { type: String, trim: true },
+    /** Two-letter US state, upper-cased. */
+    state: { type: String, trim: true, uppercase: true, match: /^[A-Z]{2}$/ },
+    zip: { type: String, trim: true }
+  },
+  { _id: false }
+);
+
 const TenantStoreSchema = new Schema(
   {
     ...tenant,
@@ -178,6 +216,8 @@ const TenantStoreSchema = new Schema(
     name: { type: String, required: true, trim: true },
     storeNumber: { type: String, trim: true },
     address: { type: String, trim: true },
+    /** Missing on stores made before the portal, and on admin-made stores. */
+    addressParts: { type: AddressPartsSchema, default: undefined },
     contactEmail: { type: String, lowercase: true, trim: true },
     status: { type: String, enum: ["pending", "active", "suspended", "closed"], default: "active" },
     settings: { type: StoreSettingsSchema, default: () => ({}) },
@@ -235,9 +275,23 @@ const TenantStoreSchema = new Schema(
      * the authenticated Worker, never to a browser or a phone, and never inside
      * configJson — that blob reaches every signed-in client of the store.
      */
-    posPasswordCipher: { type: String, select: false }
+    posPasswordCipher: { type: String, select: false },
+    /** Where the store was made. Missing on older records, which read as `admin`. */
+    createdVia: { type: String, enum: ["admin", "portal"], default: "admin" },
+    /** Missing when the owner never asked from the portal. */
+    licenseRequest: { type: LicenseRequestSchema, default: undefined }
   },
   timestamps
+);
+/**
+ * The admin's *Needs attention*: open licence requests, oldest first. Query with
+ * `{ "licenseRequest.requestedAt": { $exists: true }, "licenseRequest.closedAt": null }` and sort
+ * `{ "licenseRequest.requestedAt": 1 }`. A partial filter cannot say "closedAt missing"
+ * (`$exists: false` is refused), so closedAt leads the key instead.
+ */
+TenantStoreSchema.index(
+  { "licenseRequest.closedAt": 1, "licenseRequest.requestedAt": 1 },
+  { partialFilterExpression: { "licenseRequest.requestedAt": { $exists: true } }, name: "open_license_requests" }
 );
 
 const WorkerInstallationSchema = new Schema(
@@ -502,11 +556,16 @@ const AuditEventSchema = new Schema(
   timestamps
 );
 AuditEventSchema.index({ organizationId: 1, occurredAt: -1 });
-AuditEventSchema.index({ storeId: 1, occurredAt: -1 });
+// GET /api/v1/admin/audit pages by occurredAt desc, _id desc, across every store or for one.
+AuditEventSchema.index({ occurredAt: -1, _id: -1 });
+AuditEventSchema.index({ storeId: 1, occurredAt: -1, _id: -1 });
 
 /**
- * Staff sign-in failure counters, per hashed address and per hashed e-mail,
- * shared by every server instance. A TTL index drops a window once it ends.
+ * Fixed-window counters shared by every server instance, one row per `key`. A TTL index drops a
+ * window once it ends. Keys in use (the prefix is the scope; the rest is a SHA-256):
+ * - `admin-login:…` staff sign-in failures (lib/admin-auth.ts);
+ * - `app-login:ip:…`, `app-login:email:…` app and portal sign-in (lib/accounts.ts);
+ * - `portal-signup:ip:…` (10 an hour) and `portal-signup:email:…` (3 an hour), portal sign-up.
  */
 const LoginThrottleSchema = new Schema(
   {
@@ -517,6 +576,44 @@ const LoginThrottleSchema = new Schema(
   { versionKey: false }
 );
 LoginThrottleSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+/**
+ * A customer-portal sign-up waiting for its emailed link. No AppUser exists until the link is
+ * used; verifying creates it, with the password chosen at that step, and deletes this row. No
+ * password is kept here. One pending row per address (upsert on email); the TTL index drops it at
+ * `expiresAt` (24 h). Only the token's hash is kept.
+ */
+const PortalSignupSchema = new Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    name: { type: String, required: true, trim: true },
+    /** SHA-256 of the emailed token. Unique: the verify route looks the row up by it. */
+    tokenHash: { type: String, required: true, unique: true, select: false },
+    expiresAt: { type: Date, required: true },
+    createdIp: { type: String }
+  },
+  timestamps
+);
+PortalSignupSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+/**
+ * A signed-in store owner at the customer portal: cookie `pps_<sessionId>.<secret>`, only the
+ * SHA-256 of the secret kept. Separate from the staff `AdminSession`. The TTL index drops it at
+ * `expiresAt` (14 days, slid forward at most once a day).
+ */
+const PortalSessionSchema = new Schema(
+  {
+    sessionId: { ...id, unique: true },
+    secretHash: { type: String, required: true, select: false },
+    appUserId: id,
+    expiresAt: { type: Date, required: true },
+    lastSeenAt: Date,
+    ip: { type: String },
+    userAgent: { type: String }
+  },
+  timestamps
+);
+PortalSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 /**
  * Support codes (lib/support-codes.ts): StoreDesk staff issue one for a store;
@@ -628,6 +725,8 @@ export const LotteryRefreshCredentialModel =
   models.LotteryRefreshCredential || model("LotteryRefreshCredential", LotteryRefreshCredentialSchema);
 export const LotterySignInTicketModel =
   models.LotterySignInTicket || model("LotterySignInTicket", LotterySignInTicketSchema);
+export const PortalSignupModel = models.PortalSignup || model("PortalSignup", PortalSignupSchema);
+export const PortalSessionModel = models.PortalSession || model("PortalSession", PortalSessionSchema);
 export const SupportCodeModel = models.SupportCode || model("SupportCode", SupportCodeSchema);
 export const LoginThrottleModel = models.LoginThrottle || model("LoginThrottle", LoginThrottleSchema);
 export const InternalAdminModel =

@@ -26,18 +26,14 @@ export function AccessPreviewTab({ storeId }: StoreTabProps) {
             {on === null ? "?" : ""}
           </Chip>
         ))}
-        <Link href="?tab=features" className="font-semibold text-[#0E43D8] hover:underline">
+        <Link href="?tab=features" className="inline-flex min-h-11 items-center font-semibold text-[var(--blue-ink)] hover:underline lg:min-h-0">
           Change features
         </Link>
       </div>
 
       {data.roles.length === 0 ? (
         <EmptyState title="No roles">
-          Create roles on this store&apos;s{" "}
-          <Link className="font-semibold text-[#0E43D8] hover:underline" href="?tab=roles">
-            Roles tab
-          </Link>
-          .
+          Make a role under Roles above.
         </EmptyState>
       ) : (
         data.roles.map((role) => (

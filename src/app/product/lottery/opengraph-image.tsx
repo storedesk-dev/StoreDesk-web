@@ -9,6 +9,6 @@ export default function OpengraphImage() {
   return ogCard({
     headline: "The lottery rack, counted by scanner.",
     subline: "StoreDesk Lottery: receive packs, close each shift by scanning, and see what the drawer owes.",
-    screenshot: "screenshots/lottery-rack.png"
+    screenshot: "screenshots/lottery-rack-20261127.png"
   });
 }

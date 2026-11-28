@@ -115,6 +115,7 @@ export function safeJson<T>(value: T): T {
       key === "secretHash" ||
       key === "relayKey" ||
       key === "cloudflareToken" ||
+      key === "tokenHash" ||
       SECRET_FIELD.test(key)
     ) {
       continue;

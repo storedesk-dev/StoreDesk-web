@@ -35,7 +35,7 @@ export default function PrivacyPage() {
       lede={`What StoreDesk holds, where it is held, and who else can see it. Last updated ${UPDATED}.`}
     >
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="max-w-3xl space-y-8">
+        <div className="min-w-0 max-w-3xl space-y-8">
           <LegalHighlights
             items={[
               { value: "None", label: "Of your prices, costs or sales ever reaches us", tone: "good" },

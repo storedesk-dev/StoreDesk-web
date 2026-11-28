@@ -75,22 +75,48 @@ describe("seedDevData", () => {
       `own license ${(await coveringLicense(elm))?.licenseNumber}`,
       `own license ${(await coveringLicense(hwy))?.licenseNumber}`,
       `own license ${(await coveringLicense(five))?.licenseNumber}`,
-      "Unlicensed"
+      "Unlicensed",
+      "Unlicensed, licence requested (standard, 1 year)"
     ]);
-    expect(seed.organizations.map((entry) => entry.slug)).toEqual(["example-retail", "corner-mart"]);
+    expect(seed.organizations.map((entry) => entry.slug)).toEqual(["example-retail", "corner-mart", "pine-st"]);
     expect(normalizeStoreSettings(main.settings).capabilities).toEqual({ fuel: true, lottery: true, coam: false, ebt: true, moneyOrder: true, prepaidGift: false });
     expect(normalizeStoreSettings(main.settings).integrations.googleSheets).toMatchObject({ enabled: true, spreadsheetId: null });
     expect(normalizeStoreSettings(elm.settings).capabilities).toEqual({ fuel: null, lottery: null, coam: null, ebt: null, moneyOrder: null, prepaidGift: null });
     expect((await TenantStoreModel.find({}).lean()).every((store) => store.tunnelStatus === "not_configured" && !store.tunnelUrl)).toBe(true);
 
     const users = await AppUserModel.find({}).lean();
-    expect(users.map((user) => user.status).sort()).toEqual(["active", "active", "pending_enrollment"]);
+    expect(users.map((user) => user.status).sort()).toEqual(["active", "active", "active", "pending_enrollment"]);
     expect(users.filter((user) => user.loginType === "managed")).toHaveLength(2);
-    expect(await UserAssignmentModel.countDocuments({ status: "active" })).toBe(5);
+    expect(await UserAssignmentModel.countDocuments({ status: "active" })).toBe(6);
     // The owner reaches all three Example Retail stores, one explicit row each (D-22).
-    const ownerRows = await UserAssignmentModel.find({ role: "org_admin", status: "active" }).lean();
+    const ownerRows = await UserAssignmentModel.find({ role: "org_admin", status: "active", organizationId: org?.organizationId }).lean();
     expect(ownerRows.map((row) => String(row.storeId)).sort()).toEqual([main.storeId, elm.storeId, hwy.storeId].sort());
     expect(await SetupKeyModel.countDocuments({ status: "shown" })).toBe(1);
+
+    // The portal-made store: unlicensed, an open request, owned by an email login that proved its address.
+    const nine = await byName("Store 9 ");
+    expect(await coveringLicense(nine)).toBeNull();
+    expect(nine.createdVia).toBe("portal");
+    expect(nine.addressParts).toEqual({ line1: "9 Pine St", city: "Macon", state: "GA", zip: "31201" });
+    expect(main.addressParts).toBeUndefined();
+    expect(main.createdVia).toBe("admin");
+    const portalOwner = await AppUserModel.findOne({ email: seed.portal.email }).lean();
+    expect(portalOwner).toMatchObject({ status: "active", loginType: "email", createdByAdminId: "portal" });
+    expect(portalOwner?.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(nine.licenseRequest).toMatchObject({
+      requestedBy: portalOwner?.appUserId,
+      plan: "standard",
+      term: "1y",
+      note: "Opening next month"
+    });
+    expect(nine.licenseRequest?.closedAt).toBeUndefined();
+    expect(seed.portal).toMatchObject({ storeId: nine.storeId, store: "Store 9 · Pine St", password: "local-user-pass" });
+    const nineRows = await UserAssignmentModel.find({ storeId: nine.storeId, status: "active" }).lean();
+    expect(nineRows.map((row) => [row.appUserId, row.role, row.createdByAdminId])).toEqual([[portalOwner?.appUserId, "org_admin", "portal"]]);
+    const open = await TenantStoreModel.find({ "licenseRequest.requestedAt": { $exists: true }, "licenseRequest.closedAt": null })
+      .sort({ "licenseRequest.requestedAt": 1 })
+      .lean();
+    expect(open.map((store) => store.storeId)).toEqual([nine.storeId]);
 
     const invited = seed.users.find((user) => user.kind === "invite")!;
     const enrolled = await call(

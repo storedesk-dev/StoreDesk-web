@@ -1,6 +1,6 @@
 import { MarketingShell } from "@/components/MarketingShell";
 import { LegalCallout, LegalContents, LegalSection } from "@/components/LegalPage";
-import { AlertTriangle, Building2, Calculator, Database, Download, FileText, Handshake, LifeBuoy, PackageCheck, Plug, Scale, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, Database, Download, FileText, Handshake, LifeBuoy, PackageCheck, Plug, Scale, ShieldCheck, XCircle } from "lucide-react";
 import { DOCS, PLANS, SITE, contactMailto } from "@/lib/site";
 
 /**
@@ -12,7 +12,7 @@ import { DOCS, PLANS, SITE, contactMailto } from "@/lib/site";
  * a price is sent to a register, or about the unsigned installer.
  */
 
-const UPDATED = "28 September 2026";
+const UPDATED = "27 November 2026";
 
 const SECTIONS = [
   { id: "who", title: "Who this is between" },
@@ -21,7 +21,6 @@ const SECTIONS = [
   { id: "your-side", title: "What you look after" },
   { id: "register", title: "The register connection" },
   { id: "writes", title: "Sending changes to the register" },
-  { id: "tax", title: "Sales tax returns" },
   { id: "data", title: "Your data" },
   { id: "updates", title: "Updates and the unsigned installer" },
   { id: "availability", title: "Availability and support" },
@@ -38,7 +37,7 @@ export default function TermsPage() {
       lede={`The agreement between your business and StoreDesk. Last updated ${UPDATED}.`}
     >
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="max-w-3xl space-y-8">
+        <div className="min-w-0 max-w-3xl space-y-8">
           <LegalSection id="who" index={1} icon={<Handshake className="h-4.5 w-4.5" />} title="Who this is between">
             <p>
               These terms are between StoreDesk and the business that licenses it. Installing StoreDesk, or
@@ -51,14 +50,14 @@ export default function TermsPage() {
             <p>
               StoreDesk is back-office software for convenience stores and gas stations running a Verifone
               Commander. It reads your price book and sales from the register, records what you pay your
-              suppliers, works out margin, tracks fuel prices and deals, prepares a Georgia ST-3 sales tax
-              return, and gives your staff a phone app for the shop floor.
+              suppliers, works out margin, tracks fuel prices and deals, and gives your staff a phone app for the shop
+              floor.
             </p>
             <p>It is not any of these, and is not sold as any of them:</p>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>a point of sale &mdash; sales are rung up on your register, not in StoreDesk;</li>
               <li>an inventory system &mdash; it does not track stock on hand or reorder levels;</li>
-              <li>an accounting package, and it does not file anything with any tax authority for you;</li>
+              <li>an accounting or tax package &mdash; it does not prepare or file anything with any tax authority;</li>
               <li>a payment system &mdash; it never touches card processing or the pumps.</li>
             </ul>
           </LegalSection>
@@ -66,8 +65,8 @@ export default function TermsPage() {
           <LegalSection id="licence" index={3} icon={<FileText className="h-4.5 w-4.5" />} title="Your licence">
             <p>
               While your licence is current, you may install and use StoreDesk in the store it covers. A
-              licence covers one store, with {PLANS.defaultMaxWorkers} store PC, for the term we agree with
-              you; a business with several stores holds a licence for each. We grant every licence ourselves,
+              licence covers one store, with {PLANS.defaultMaxWorkers} store PC, for as long as it is current; a
+              business with several stores holds a licence for each. We grant every licence ourselves,
               so a new store has none until we do. Any different limits are whatever we have agreed with you
               in writing.
             </p>
@@ -96,7 +95,7 @@ export default function TermsPage() {
                 Your setup key: it works until a PC is set up with it, and StoreDesk then makes the next one.
                 An admin can read the current key any time. Treat it like a password.
               </li>
-              <li>The accuracy of what you type in, in particular supplier costs and sales tax settings.</li>
+              <li>The accuracy of what you type in, in particular supplier costs and prices.</li>
             </ul>
           </LegalSection>
 
@@ -128,20 +127,10 @@ export default function TermsPage() {
             </p>
           </LegalSection>
 
-          <LegalSection id="tax" index={7} icon={<Calculator className="h-4.5 w-4.5" />} title="Sales tax returns">
-            <p>
-              StoreDesk prepares a Georgia ST-3 return from your own sales data and produces a file you can
-              upload yourself. It does not file on your behalf, and only Georgia is supported today.
-            </p>
-            <LegalCallout tone="warn">
-              A return is only as right as the sales data and the settings behind it. Check it before you file.
-              StoreDesk is not a tax adviser, and nothing it produces is tax advice.
-            </LegalCallout>
-          </LegalSection>
 
-          <LegalSection id="data" index={8} icon={<Database className="h-4.5 w-4.5" />} title="Your data">
+          <LegalSection id="data" index={7} icon={<Database className="h-4.5 w-4.5" />} title="Your data">
             <p>
-              Your price book, costs, sales history and tax working stay on your store PC and belong to you. We
+              Your price book, costs, sales history and reports stay on your store PC and belong to you. We
               cannot read them. What we hold is your account, and the{" "}
               <a href="/privacy" className="font-semibold text-[#1A63F4] hover:underline">
                 privacy page
@@ -155,7 +144,7 @@ export default function TermsPage() {
             </p>
           </LegalSection>
 
-          <LegalSection id="updates" index={9} icon={<Download className="h-4.5 w-4.5" />} title="Updates and the unsigned installer">
+          <LegalSection id="updates" index={8} icon={<Download className="h-4.5 w-4.5" />} title="Updates and the unsigned installer">
             <p>
               StoreDesk updates from our downloads site. Updates may change or remove features; anything that
               changes how you work will be in the release notes.
@@ -167,7 +156,7 @@ export default function TermsPage() {
             </p>
           </LegalSection>
 
-          <LegalSection id="availability" index={10} icon={<LifeBuoy className="h-4.5 w-4.5" />} title="Availability and support">
+          <LegalSection id="availability" index={9} icon={<LifeBuoy className="h-4.5 w-4.5" />} title="Availability and support">
             <p>
               StoreDesk runs on your PC, so it keeps working whether or not our servers do. Licensing checks,
               phone access from outside the store and the Sheets export need the internet, and those we do not
@@ -179,7 +168,7 @@ export default function TermsPage() {
             </p>
           </LegalSection>
 
-          <LegalSection id="liability" index={11} icon={<Scale className="h-4.5 w-4.5" />} title="Warranty and liability">
+          <LegalSection id="liability" index={10} icon={<Scale className="h-4.5 w-4.5" />} title="Warranty and liability">
             <p>
               StoreDesk is provided as it is. We do not warrant that it will be uninterrupted or error-free, or
               that every number it shows will be correct: it reports on data read from your register and typed in
@@ -192,7 +181,7 @@ export default function TermsPage() {
             </p>
           </LegalSection>
 
-          <LegalSection id="ending" index={12} icon={<XCircle className="h-4.5 w-4.5" />} title="Ending it">
+          <LegalSection id="ending" index={11} icon={<XCircle className="h-4.5 w-4.5" />} title="Ending it">
             <p>
               You can stop using StoreDesk at any time and uninstall it; your data stays on your PC unless you
               choose to remove it. We may suspend or end a licence that is unpaid, or that is being used outside
@@ -204,7 +193,7 @@ export default function TermsPage() {
             </p>
           </LegalSection>
 
-          <LegalSection id="changes" index={13} icon={<ShieldCheck className="h-4.5 w-4.5" />} title="Changes to these terms">
+          <LegalSection id="changes" index={12} icon={<ShieldCheck className="h-4.5 w-4.5" />} title="Changes to these terms">
             <p>
               We will update this page when the product or the agreement changes, and the date at the top will
               say when. Anything that materially affects you we will also tell you about by email.

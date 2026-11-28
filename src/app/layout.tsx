@@ -9,17 +9,17 @@ import { CAPABILITIES, DOCS_BASE, SITE } from "@/lib/site";
 import { SITE_URL } from "@/lib/metadata";
 
 /*
- * Type system.
+ * Type system (owner, 2026-11-27). Self-hosted by next/font at build: no font CDN at runtime.
  *
- * Plus Jakarta Sans for everything people read: sturdy at 800 for headings,
- * even and dark at 400-500 for body copy. One family keeps the pages calm;
- * the first attempt paired a quirky display face with a light body and read
- * as both "funky" and thin. JetBrains Mono is kept for code only — prices use
- * tabular figures from the sans (`.sd-num`).
+ * One family, Plus Jakarta Sans, for headings and body across the site, portal and admin: the
+ * same face as the user guide (docs.storedesk.net), so the two read as one product. Weights 400
+ * to 700 only; headings are 700 with tracking no tighter than -0.01em. JetBrains Mono for code
+ * only; prices use tabular figures (`.sd-num`).
  */
 const sans = Plus_Jakarta_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap"
 });
 
@@ -92,8 +92,8 @@ function jsonLdFor(release: LatestRelease | null) {
         "operatingSystem": "Windows 10 or later, Android 5.0 or later",
         "downloadUrl": `${siteUrl}/download`,
         "url": siteUrl,
-        "image": `${siteUrl}/screenshots/desktop-dashboard.png`,
-        "screenshot": [`${siteUrl}/screenshots/desktop-dashboard.png`, `${siteUrl}/screenshots/lottery-rack.png`],
+        "image": `${siteUrl}/screenshots/desktop-dashboard-20261127.png`,
+        "screenshot": [`${siteUrl}/screenshots/desktop-dashboard-20261127.png`, `${siteUrl}/screenshots/lottery-rack-20261127.png`],
         "featureList": Object.values(CAPABILITIES),
         "description": SITE.summary,
         "creator": { "@type": "Organization", "name": "StoreDesk" },
@@ -147,7 +147,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLdFor(release)) }}
         />
       </head>
-      <body className={`${sans.variable} ${mono.variable} antialiased`}>
+      {/* suppressHydrationWarning covers only <body>'s own attributes: browser extensions add some (e.g. location="…"). */}
+      <body className={`${sans.variable} ${mono.variable} antialiased`} suppressHydrationWarning>
         <ReleaseProvider release={release}>
           <ToastProvider>{children}</ToastProvider>
         </ReleaseProvider>

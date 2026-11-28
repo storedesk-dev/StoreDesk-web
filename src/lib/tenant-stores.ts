@@ -34,9 +34,11 @@ import {
   coveringLicenses,
   expireLapsedLicenses,
   issueStoreLicense,
-  licenseSummary
+  licenseSummary,
+  openLicenseRequest
 } from "@/lib/licenses";
 import {
+  baseTunnelLabel,
   freeTunnelLabel,
   provisionStoreTunnel,
   removeStoreTunnel,
@@ -129,6 +131,10 @@ export function storeView(store: Doc, installation?: Doc | null, license?: Doc |
     tunnelUrl: tunnel.url,
     register: { posIpAddress: register.posIpAddress, posUsername: register.posUsername },
     installation: installationSummary(installation),
+    /** Where the store was made: the admin console, or the customer portal. */
+    createdVia: store.createdVia === "portal" ? ("portal" as const) : ("admin" as const),
+    /** The owner's open "Apply for a licence" from the portal, or null (none, or granted). */
+    licenseRequest: openLicenseRequest(store),
     createdAt: iso(store.createdAt),
     updatedAt: iso(store.updatedAt)
   };
@@ -244,6 +250,44 @@ function labelTaken(label: string): ControlPlaneError {
   return new ControlPlaneError(409, "TUNNEL_LABEL_TAKEN", `The tunnel name "${label}" is already used by another store`);
 }
 
+export type NewStoreRecord = {
+  organizationId: string;
+  storeId: string;
+  name: string;
+  storeNumber?: string;
+  address?: string;
+  addressParts?: { line1: string; city: string; state: string; zip: string };
+  contactEmail?: string;
+  settings: StoreSettings;
+  createdVia?: "admin" | "portal";
+};
+
+/**
+ * Write a new store record — no audit, no licence, no tunnel; the caller does those as its actor
+ * (createStore for staff, lib/portal.ts for an owner). Active, at settings version 1, with the four
+ * role templates so an assignment always names a real role, and the empty register config.
+ */
+export async function insertStore(input: NewStoreRecord): Promise<void> {
+  await connectDb();
+  await TenantStoreModel.create({
+    organizationId: input.organizationId,
+    storeId: input.storeId,
+    name: input.name,
+    storeNumber: input.storeNumber,
+    address: input.address,
+    ...(input.addressParts ? { addressParts: input.addressParts } : {}),
+    contactEmail: input.contactEmail,
+    status: "active",
+    settings: input.settings,
+    settingsVersion: 1,
+    // The four templates, at version 1: an assignment always names a real role.
+    roles: templateRoles(new Date()),
+    // The tunnel label is saved only once a tunnel exists under it.
+    configJson: registerConfigJson({}),
+    ...(input.createdVia ? { createdVia: input.createdVia } : {})
+  });
+}
+
 export async function createStore(
   admin: InternalAdminActor,
   organizationId: string,
@@ -266,20 +310,14 @@ export async function createStore(
       storeId
     ));
   const settings: StoreSettings = { ...defaultStoreSettings(), timeZone: body.timeZone ?? null };
-  await TenantStoreModel.create({
+  await insertStore({
     organizationId,
     storeId,
     name: body.name,
     storeNumber: body.storeNumber ?? undefined,
     address: body.address ?? undefined,
     contactEmail: body.contactEmail ?? undefined,
-    status: "active",
-    settings,
-    settingsVersion: 1,
-    // The four templates, at version 1: an assignment always names a real role.
-    roles: templateRoles(new Date()),
-    // The tunnel label is saved only once a tunnel exists under it.
-    configJson: registerConfigJson({})
+    settings
   });
   await auditAdmin(admin, {
     organizationId,
@@ -411,7 +449,7 @@ export async function retryStoreTunnel(admin: InternalAdminActor, storeId: strin
     if (explicit && (await tunnelLabelInUse(explicit, exceptStoreId))) throw labelTaken(explicit);
     const label =
       explicit ||
-      (await freeTunnelLabel(toDnsLabel(String(store.name)) || toDnsLabel(storeId), exceptStoreId));
+      (await freeTunnelLabel(baseTunnelLabel(store), exceptStoreId));
     outcome = await provisionStoreTunnel(storeId, label);
     action = "store.tunnel.provision";
     Object.assign(metadata, { label, retry: true, ...(legacy ? { replacedLegacyTunnel: legacy, tunnelNeedsManualCleanup: legacy } : {}) });

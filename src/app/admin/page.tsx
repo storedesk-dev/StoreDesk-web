@@ -2,69 +2,89 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, CalendarClock, Inbox, KeyRound, Smartphone } from "lucide-react";
 import { useToast } from "@/components/ToastContext";
 import { api, errorMessage, type AttentionItem } from "./_lib/api";
-import { daysUntil, formatDate, formatShortDateTime, relativeTime } from "./_lib/format";
-import { Button, Card, EmptyState, ErrorBanner, PageHeader, Spinner, table, useLoad } from "./_components/ui";
-import { ActivityActor, ActivityTarget, actionLabel } from "./_components/activity";
+import { attentionGroup, needsAttention, requestItems, requestSummary, withRequests, type AttentionGroup } from "./_lib/attention";
+import { daysUntil, formatDate, relativeTime } from "./_lib/format";
+import { storeHref } from "./_lib/store-tabs";
+import { Button, Card, ErrorBanner, PageHeader, Spinner, useLoad } from "./_components/ui";
+import { StoreSearch } from "./_components/StoreSearch";
 import { sinceTime } from "./_components/status";
 
-const orgHref = (orgId: string, tab?: string) =>
-  `/admin/organizations/${encodeURIComponent(orgId)}${tab ? `?tab=${tab}` : ""}`;
-// A store has its own page on its own id (D-22); the organization is not in the path.
-const storeHref = (storeId: string, tab?: string) =>
-  `/admin/stores/${encodeURIComponent(storeId)}${tab ? `?tab=${tab}` : ""}`;
+/**
+ * Home (docs/design/site-redesign-2026-11.md, "Admin console"): find a store first, then what is
+ * waiting on us across every store. Licence requests from the portal come first, then stores with
+ * no licence (portal-and-admin.md §7). Recent activity lives on the Activity page.
+ */
 
 function attentionText(item: AttentionItem): string {
-  // Shown in the viewer's own time.
-  if (item.kind === "tunnel_down") return `Tunnel down since ${sinceTime(item.at)} — phones can't reach this store`;
-  if (item.message) return item.message;
   switch (item.kind) {
-    case "pc_not_activated":
-      return item.at ? `PC not activated (key issued ${relativeTime(item.at)})` : "PC not activated";
-    case "license_ending": {
-      const days = daysUntil(item.at);
-      const which = item.licenseNumber ? `License ${item.licenseNumber}` : "License";
-      return days !== null && days < 0 ? `${which} ended ${formatDate(item.at)}` : `${which} ends ${formatDate(item.at)}`;
+    case "license_requested": {
+      const r = item.licenseRequest;
+      const asked = item.at ? `Asked for a licence ${relativeTime(item.at)}` : "Asked for a licence";
+      return r ? `${asked}: ${requestSummary(r)}.${r.note ? ` “${r.note}”` : ""}` : `${asked}.`;
     }
     case "store_unlicensed":
-      return "Unlicensed — the PC can't activate and sign-in is refused";
+      return "No licence. The store PC can't be set up and nobody can sign in.";
+    case "license_ending": {
+      const days = daysUntil(item.at);
+      if (days !== null && days < 0) return `Licence ended ${formatDate(item.at)}.`;
+      if (days === 0) return "Licence ends today.";
+      return `Licence ends ${formatDate(item.at)}${days !== null ? ` (in ${days} ${days === 1 ? "day" : "days"})` : ""}.`;
+    }
+    case "pc_not_activated":
+      return item.at ? `Store PC never activated. Setup key issued ${relativeTime(item.at)}.` : "Store PC never activated.";
+    case "tunnel_down":
+      return item.at ? `Phone link down since ${sinceTime(item.at)}. Phones can't reach the store.` : "Phone link down. Phones can't reach the store.";
     case "tunnel_failed":
-      return "Tunnel failed — phones can't reach this store";
-    case "store_offline":
-      return item.at ? `Store PC offline (last seen ${relativeTime(item.at)})` : "Store PC offline";
+      return "Phone link failing. Phones can't reach the store.";
+    default:
+      return item.message ?? "";
   }
 }
 
-export default function DashboardPage() {
+const GROUP_ICON: Record<AttentionGroup, typeof AlertTriangle> = {
+  request: Inbox,
+  no_licence: AlertTriangle,
+  ending: CalendarClock,
+  phone_link: Smartphone,
+  pc: KeyRound
+};
+
+const actionLink =
+  "inline-flex h-11 shrink-0 items-center rounded-md border border-slate-300 bg-white px-3 text-xs lg:h-7 lg:px-2.5 font-semibold text-[var(--ink)] hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--blue)]";
+
+export default function HomePage() {
   const { toast } = useToast();
-  const { data, error, loading, reload } = useLoad(() => api.dashboard(), []);
+  // Licence requests ride on the stores read until the dashboard sends them itself; a failed
+  // stores read leaves Home as it was.
+  const { data, error, loading, reload } = useLoad(async () => {
+    const [dashboard, stores] = await Promise.all([api.dashboard(), api.listAllStores().catch(() => null)]);
+    return { ...dashboard, requests: stores ? requestItems(stores.stores) : [] };
+  }, []);
   const [retrying, setRetrying] = useState<string | null>(null);
 
-  async function retryTunnel(item: AttentionItem) {
+  async function retryPhoneLink(item: AttentionItem) {
     if (!item.storeId) return;
     setRetrying(item.storeId);
     try {
       const res = await api.retryTunnel(item.storeId);
-      toast(
-        res.tunnel?.status === "ok" ? `Tunnel ready for ${item.storeName ?? "the store"}` : "Tunnel retry started",
-        "success"
-      );
+      toast(res.tunnel?.status === "ok" ? `Phone link ready for ${item.storeName ?? "the store"}` : "Trying the phone link again", "success");
       void reload();
     } catch (e) {
-      toast(errorMessage(e, "Couldn't retry the tunnel."), "error");
+      toast(errorMessage(e, "Couldn't set up the phone link."), "error");
     } finally {
       setRetrying(null);
     }
   }
 
   const counts = data?.counts;
+  const items = data ? needsAttention(withRequests(data.attention, data.requests)) : [];
   const stats = [
-    { label: "Organizations", value: counts?.organizations },
     { label: "Stores", value: counts?.stores },
     {
-      label: "PCs online",
+      label: "Store PCs online",
       value: counts ? (
         <>
           {counts.pcsOnline}
@@ -72,145 +92,102 @@ export default function DashboardPage() {
         </>
       ) : undefined
     },
-    { label: "Licenses ending in 30 d", value: counts?.licensesEndingSoon, warn: (counts?.licensesEndingSoon ?? 0) > 0 },
-    { label: "Unlicensed stores", value: counts?.unlicensedStores, warn: (counts?.unlicensedStores ?? 0) > 0 }
+    { label: "No licence", value: counts?.unlicensedStores, warn: (counts?.unlicensedStores ?? 0) > 0 },
+    { label: "Ending within 30 days", value: counts?.licensesEndingSoon, warn: (counts?.licensesEndingSoon ?? 0) > 0 }
   ];
 
   return (
-    <div>
-      <PageHeader title="Dashboard" subtitle="What needs you today across every customer." />
+    <div className="space-y-5">
+      <PageHeader title="Home" subtitle="What needs you today across every store." />
+
+      <div className="max-w-2xl">
+        {/* The model has no phone number on a store, so search covers name, number, address and contact e-mail. */}
+        <StoreSearch size="lg" placeholder="Find a store by name, number or address" />
+      </div>
 
       {error ? (
         <ErrorBanner error={error} onRetry={reload} />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {stats.map((s) => (
               <div key={s.label} className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                <div className="text-[12.5px] font-semibold text-slate-500">{s.label}</div>
-                <div className={`mt-1 text-[26px] font-extrabold tracking-tight sd-num ${s.warn ? "text-amber-700" : "text-[#111827]"}`}>
+                <div className="text-[13px] font-semibold text-slate-600">{s.label}</div>
+                <div className={`mt-1 text-[26px] font-extrabold tracking-tight sd-num ${s.warn ? "text-amber-700" : "text-[var(--ink)]"}`}>
                   {loading && s.value === undefined ? <span className="text-slate-300">—</span> : s.value ?? 0}
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-[1.1fr_1fr]">
-            <Card title="Needs attention" description="PCs not activated, licenses ending within 30 days, unlicensed stores, failed tunnels and offline stores." bodyClassName="p-0">
-              {loading && !data ? (
-                <Spinner />
-              ) : !data?.attention.length ? (
-                <div className="px-4 py-8 text-center text-sm text-slate-500">Nothing needs attention. Every store is set up and online.</div>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {data.attention.map((item, i) => (
-                    <li key={`${item.kind}-${item.storeId ?? item.licenseId ?? item.organizationId}-${i}`} className="flex items-center gap-3 px-4 py-2.5">
-                      <AlertTriangle
-                        className={`h-4 w-4 shrink-0 ${item.kind === "tunnel_failed" || item.kind === "tunnel_down" || item.kind === "store_offline" || item.kind === "store_unlicensed" ? "text-red-500" : "text-amber-500"}`}
-                        aria-hidden
-                      />
+          <Card
+            title="Needs attention"
+            description="Licence requests, stores with no licence, licences ending within 30 days, phone links that are failing and store PCs never activated."
+            bodyClassName="p-0"
+          >
+            {loading && !data ? (
+              <Spinner />
+            ) : items.length === 0 ? (
+              <div className="px-4 py-8 text-center text-sm text-slate-600">
+                Nothing needs you. Every store has a licence, its PC is set up and phones can reach it.
+              </div>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {items.map((item, i) => {
+                  const group = attentionGroup(item.kind)!;
+                  const Icon = GROUP_ICON[group];
+                  const urgent = group === "request" || group === "no_licence" || group === "phone_link";
+                  return (
+                    <li key={`${item.kind}-${item.storeId ?? item.licenseId ?? i}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                      <Icon className={`h-4 w-4 shrink-0 ${urgent ? "text-red-600" : "text-amber-600"}`} aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">
-                          <Link href={orgHref(item.organizationId)} className="hover:text-[#0E43D8] hover:underline">
-                            {item.organizationName}
-                          </Link>
-                          {item.storeName ? <span className="text-slate-500"> · {item.storeName}</span> : null}
+                        <div className="break-words text-sm font-semibold">
+                          {item.storeId ? (
+                            <Link href={storeHref(item.storeId)} className="inline-flex min-h-11 items-center text-[var(--blue-ink)] hover:underline lg:min-h-0">
+                              {item.storeName ?? "A store"}
+                            </Link>
+                          ) : (
+                            item.storeName ?? item.licenseNumber ?? "A licence"
+                          )}
                         </div>
-                        <div className="truncate text-[13px] text-slate-600">{attentionText(item)}</div>
+                        <div className="text-[13px] text-slate-600">{attentionText(item)}</div>
                       </div>
-                      {item.kind === "license_ending" ? (
-                        <Link
-                          href={item.storeId ? storeHref(item.storeId, "license") : orgHref(item.organizationId, "licenses")}
-                          className="inline-flex h-7 items-center rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold hover:bg-slate-50"
-                        >
+                      {!item.storeId ? null : group === "request" || group === "no_licence" ? (
+                        <Link href={storeHref(item.storeId, "setup")} className={actionLink}>
+                          Add a licence
+                        </Link>
+                      ) : group === "ending" ? (
+                        <Link href={storeHref(item.storeId, "setup")} className={actionLink}>
                           Renew
                         </Link>
-                      ) : item.kind === "store_unlicensed" && item.storeId ? (
-                        <Link
-                          href={storeHref(item.storeId, "license")}
-                          className="inline-flex h-7 items-center rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold hover:bg-slate-50"
-                        >
-                          License
-                        </Link>
-                      ) : item.kind === "tunnel_failed" && item.storeId ? (
-                        <Button size="sm" busy={retrying === item.storeId} onClick={() => retryTunnel(item)}>
-                          Retry
+                      ) : item.kind === "tunnel_failed" ? (
+                        <Button size="sm" busy={retrying === item.storeId} onClick={() => retryPhoneLink(item)}>
+                          Try again
                         </Button>
-                      ) : item.storeId ? (
-                        <Link
-                          href={storeHref(item.storeId, "pc")}
-                          className="inline-flex h-7 items-center rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold hover:bg-slate-50"
-                        >
-                          Open
+                      ) : (
+                        <Link href={storeHref(item.storeId, "setup")} className={actionLink}>
+                          Open setup
                         </Link>
-                      ) : null}
+                      )}
                     </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
 
-            <Card
-              title="Recent activity"
-              actions={
-                <Link href="/admin/organizations" className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0E43D8] hover:underline">
-                  Organizations <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                </Link>
-              }
-              bodyClassName="p-0"
-            >
-              {loading && !data ? (
-                <Spinner />
-              ) : !data?.recentActivity.length ? (
-                <div className="px-4 py-8 text-center text-sm text-slate-500">No activity yet.</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className={table.table}>
-                    <caption className="sr-only">Recent activity</caption>
-                    <thead className={table.thead}>
-                      <tr>
-                        <th scope="col" className={table.th}>Time</th>
-                        <th scope="col" className={table.th}>Who</th>
-                        <th scope="col" className={table.th}>What</th>
-                        <th scope="col" className={table.th}>Target</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.recentActivity.map((ev) => (
-                        <tr key={ev.auditEventId} className={table.tr}>
-                          <td className={`${table.td} whitespace-nowrap text-slate-500`}>{formatShortDateTime(ev.occurredAt)}</td>
-                          <td className={`${table.td} max-w-[10rem] truncate`}><ActivityActor event={ev} /></td>
-                          <td className={`${table.td} whitespace-nowrap`}>{actionLabel(ev.action)}</td>
-                          <td className={`${table.td} max-w-[12rem] truncate`}>
-                            {ev.organizationId ? (
-                              <Link href={orgHref(ev.organizationId, "activity")} className="hover:underline">
-                                <ActivityTarget event={ev} withOrg />
-                              </Link>
-                            ) : (
-                              <ActivityTarget event={ev} withOrg />
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Card>
-          </div>
-
-          {!loading && data && data.counts.organizations === 0 ? (
-            <div className="mt-5">
-              <EmptyState
-                title="No customers yet"
-                action={
-                  <Link href="/admin/organizations?new=1" className="inline-flex h-9 items-center rounded-md bg-[#1A63F4] px-3.5 text-sm font-semibold text-white hover:bg-[#0E43D8]">
-                    New organization
-                  </Link>
-                }
+          {!loading && data && data.counts.stores === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+              <p className="text-sm font-semibold">No stores yet</p>
+              <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
+                Add the first store: its details, its licence, and a setup key to hand over.
+              </p>
+              <Link
+                href="/admin/stores/new"
+                className="mt-4 inline-flex h-11 lg:h-9 items-center rounded-md bg-[var(--emerald,#047857)] px-3.5 text-sm font-semibold text-white hover:bg-emerald-800"
               >
-                Start with an organization: its name, the org tag phones will type, and its organization license.
-              </EmptyState>
+                New store
+              </Link>
             </div>
           ) : null}
         </>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ToastContext";
 import { api, errorMessage } from "../../../_lib/api";
-import { Button, Card, Chip, ErrorBanner, Field, Input, Notice, Spinner, useLoad } from "../../../_components/ui";
+import { Button, Card, Chip, ErrorBanner, Field, Input, Notice, Spinner, cx, stickyActions, useLoad } from "../../../_components/ui";
 import type { StoreTabProps } from "./shared";
 
 export function RegisterTab({ storeId }: StoreTabProps) {
@@ -90,7 +90,7 @@ export function RegisterTab({ storeId }: StoreTabProps) {
             <Notice tone="amber">This deployment has no store-secret key, so a register password can&apos;t be stored. Address and user still save.</Notice>
           </div>
         ) : null}
-        <div className="flex justify-end sm:col-span-2">
+        <div className={cx("flex justify-end sm:col-span-2", stickyActions)}>
           <Button type="submit" variant="primary" busy={saving} disabled={!canSave}>
             Save register settings
           </Button>

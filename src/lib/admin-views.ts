@@ -17,7 +17,7 @@ import { normalizeRoles, toIsoOr, type OrgRole } from "@/lib/roles";
 import { normalizeStoreSettings, type StoreCapabilities } from "@/lib/store-settings";
 import { requireOrganization } from "@/lib/organizations";
 import { requireStore } from "@/lib/tenant-stores";
-import { ENTITLED_STATUSES, coverageIndex, expireLapsedLicenses } from "@/lib/licenses";
+import { ENTITLED_STATUSES, coverageIndex, expireLapsedLicenses, openLicenseRequest } from "@/lib/licenses";
 import { tunnelView } from "@/lib/tunnel";
 import { remoteStatuses } from "@/lib/remote-status";
 
@@ -202,7 +202,14 @@ const ENDING_WINDOW_MS = 30 * DAY_MS;
 const TUNNEL_DOWN_AFTER_MS = 15 * 60_000;
 
 export type AttentionItem = {
-  kind: "pc_not_activated" | "license_ending" | "store_unlicensed" | "tunnel_failed" | "tunnel_down" | "store_offline";
+  kind:
+    | "license_requested"
+    | "pc_not_activated"
+    | "license_ending"
+    | "store_unlicensed"
+    | "tunnel_failed"
+    | "tunnel_down"
+    | "store_offline";
   organizationId: string;
   organizationName: string;
   storeId: string | null;
@@ -211,6 +218,8 @@ export type AttentionItem = {
   licenseNumber: string | null;
   at: string | null;
   message: string;
+  /** Only on `license_requested`: what the owner asked for in the portal. */
+  licenseRequest?: { plan: string; term: string; note: string | null };
 };
 
 function daysAgo(date: Date, now: number): string {
@@ -246,6 +255,25 @@ export async function dashboard() {
     organizationName: String(orgById.get(partial.organizationId)?.name ?? partial.organizationId)
   });
   const attention: AttentionItem[] = [];
+
+  // Owners waiting on us first: open licence requests from the portal, oldest first.
+  const requests = stores
+    .map((store) => ({ store, request: openLicenseRequest(store) }))
+    .filter((row): row is { store: Doc; request: NonNullable<ReturnType<typeof openLicenseRequest>> } => row.request !== null)
+    .sort((a, b) => a.request.requestedAt.localeCompare(b.request.requestedAt));
+  for (const { store, request } of requests) {
+    attention.push(
+      item({
+        kind: "license_requested",
+        organizationId: String(store.organizationId),
+        storeId: String(store.storeId),
+        storeName: String(store.name),
+        at: request.requestedAt,
+        message: `Licence requested (${request.plan}, ${request.term})`,
+        licenseRequest: { plan: request.plan, term: request.term, note: request.note }
+      })
+    );
+  }
 
   // Stores each license covers, and stores with none.
   const coveredCount = new Map<string, number>();
@@ -333,6 +361,8 @@ export async function dashboard() {
   for (const store of stores) {
     if (store.status !== "active" || !activeOrg(String(store.organizationId))) continue;
     const tunnel = tunnelView(store);
+    // A portal store gets its tunnel when its licence is granted; until then "No tunnel" is expected.
+    if (tunnel.status === "missing" && store.createdVia === "portal" && !index.licenseFor(store)) continue;
     if (tunnel.status === "failed" || tunnel.status === "missing") {
       attention.push(
         item({

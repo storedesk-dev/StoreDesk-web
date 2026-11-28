@@ -129,6 +129,8 @@ describe("what the site says about the setup key", () => {
     expect(email).toMatch(/makes a new one/i);
     // D-22: the store is the tenant, so the email names the role a store has, not an organization.
     expect(email).toMatch(/an admin reads the current key/i);
+    // The owner can also read it in the customer portal (POST /api/v1/portal/stores/{id}/setup-key).
+    expect(email).toMatch(/also in the portal, portal\.storedesk\.net/i);
     expect(email).not.toMatch(/organi[sz]ation/i);
   });
 });

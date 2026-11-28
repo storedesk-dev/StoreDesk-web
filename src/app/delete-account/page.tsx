@@ -51,7 +51,7 @@ export default function DeleteAccountPage() {
       lede={`Write to us and we delete your account and the data behind it. Last updated ${UPDATED}.`}
     >
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="max-w-3xl space-y-8">
+        <div className="min-w-0 max-w-3xl space-y-8">
           <LegalSection id="ask" index={1} icon={<Mail className="h-4.5 w-4.5" />} title="How to ask">
             <p>
               Email <a className="font-semibold text-[#1A63F4] hover:underline" href={MAILTO}>{SITE.email}</a> from the

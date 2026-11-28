@@ -143,8 +143,8 @@ export function RolesTab({ storeId, store, refreshStore }: StoreTabProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-slate-600">
-          Roles decide which pages a user gets on the desktop app and the phone. A store without fuel hides the fuel pages
-          whatever the role says — see a store&apos;s Access preview.
+          Roles decide which pages a person gets in StoreDesk Desktop and StoreDesk Mobile. A store without fuel hides the
+          fuel pages whatever the role says; &ldquo;What each role sees&rdquo; below shows the result.
         </p>
         <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
           New role from template
@@ -169,8 +169,8 @@ export function RolesTab({ storeId, store, refreshStore }: StoreTabProps) {
                   aria-selected={active}
                   onClick={() => setSelectedId(role.roleId)}
                   className={cx(
-                    "rounded-md border px-2.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A63F4]",
-                    active ? "border-[#1A63F4] bg-[#1A63F4]/10 text-[#0E43D8]" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    "min-h-11 rounded-md border px-2.5 py-1.5 text-sm font-semibold transition-colors lg:min-h-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
+                    active ? "border-[var(--blue)] bg-[var(--blue)]/10 text-[var(--blue-ink)]" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   )}
                 >
                   {role.roleName} <span className="font-normal text-slate-500 sd-num">(v{role.version})</span>
@@ -193,7 +193,7 @@ export function RolesTab({ storeId, store, refreshStore }: StoreTabProps) {
                   <p className="pb-2 text-[13px] text-slate-500 sd-num">
                     version {selected.version}
                     {selectedUsers !== undefined ? ` · ${plural(selectedUsers, "user")}` : ""} ·{" "}
-                    <span className="font-mono text-[12px]">{selected.roleId}</span>
+                    <span className="break-all font-mono text-[12px]">{selected.roleId}</span>
                   </p>
                 </div>
                 <Button variant="danger-ghost" size="sm" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDeleting(true)}>
@@ -335,18 +335,21 @@ function AppColumn({
           return (
             <li key={page.key} className="py-2">
               <div className="flex items-start gap-2.5">
-                <input
-                  id={id}
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#1A63F4] disabled:opacity-60"
-                  checked={locked || page.enabled}
-                  disabled={locked}
-                  onChange={(e) => set(page.key, { enabled: e.target.checked })}
-                  aria-describedby={def ? `${id}-desc` : undefined}
-                />
+                {/* A 44px box around the box on touch screens; the label beside it is a second target. */}
+                <label htmlFor={id} className="-m-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center lg:m-0 lg:mt-0.5 lg:block lg:h-auto lg:w-auto">
+                  <input
+                    id={id}
+                    type="checkbox"
+                    className="h-5 w-5 accent-[var(--blue)] disabled:opacity-60 lg:h-4 lg:w-4"
+                    checked={locked || page.enabled}
+                    disabled={locked}
+                    onChange={(e) => set(page.key, { enabled: e.target.checked })}
+                    aria-describedby={def ? `${id}-desc` : undefined}
+                  />
+                </label>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <label htmlFor={id} className="text-sm font-semibold">
+                    <label htmlFor={id} className="-my-2 py-2 text-sm font-semibold lg:my-0 lg:py-0">
                       {def?.label ?? page.key}
                     </label>
                     {locked && !allLocked ? (
@@ -367,11 +370,11 @@ function AppColumn({
                       {flags.map(([flagKey, flag]) => {
                         const fid = `${id}-${flagKey}`;
                         return (
-                          <label key={flagKey} htmlFor={fid} className="flex items-center gap-1.5 text-[12.5px] text-slate-700" title={flag.description}>
+                          <label key={flagKey} htmlFor={fid} className="flex min-h-11 items-center gap-2 text-[12.5px] text-slate-700 lg:min-h-0 lg:gap-1.5" title={flag.description}>
                             <input
                               id={fid}
                               type="checkbox"
-                              className="h-3.5 w-3.5 accent-[#1A63F4]"
+                              className="h-4 w-4 accent-[var(--blue)] lg:h-3.5 lg:w-3.5"
                               checked={allLocked || (page.featureFlags[flagKey] ?? flag.default)}
                               disabled={allLocked}
                               onChange={(e) => set(page.key, { featureFlags: { ...page.featureFlags, [flagKey]: e.target.checked } })}

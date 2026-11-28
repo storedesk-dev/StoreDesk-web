@@ -7,6 +7,7 @@ import { productFilter, STOREDESK } from "@/lib/products";
 import { auditAdmin } from "@/lib/audit";
 import { notFound } from "@/lib/http";
 import { scheduleNotify } from "@/lib/store-notify";
+import { baseTunnelLabel, freeTunnelLabel, provisionStoreTunnel } from "@/lib/tunnel";
 import type { InternalAdminActor } from "@/lib/admin-auth";
 
 /**
@@ -180,6 +181,74 @@ export function licenseSummary(license: Doc | null | undefined) {
 export type LicenseSummary = NonNullable<ReturnType<typeof licenseSummary>>;
 
 export type CoveredStore = { storeId: string; name: string };
+
+// ── Licence requests from the customer portal ────────────────────────────────
+
+export type OpenLicenseRequest = { requestedAt: string; requestedBy: string; plan: string; term: string; note: string | null };
+
+/** The store's open licence request (asked in the portal, not yet granted), or null. */
+export function openLicenseRequest(store: Doc | null | undefined): OpenLicenseRequest | null {
+  const request = store?.licenseRequest as Doc | null | undefined;
+  if (!request || !request.requestedAt || request.closedAt) return null;
+  return {
+    requestedAt: iso(request.requestedAt) ?? "",
+    requestedBy: String(request.requestedBy ?? ""),
+    plan: String(request.plan ?? ""),
+    term: String(request.term ?? ""),
+    note: request.note ? String(request.note) : null
+  };
+}
+
+/** The filter for stores with an open licence request (the `open_license_requests` index). */
+export const OPEN_LICENSE_REQUEST = { "licenseRequest.requestedAt": { $exists: true }, "licenseRequest.closedAt": null };
+
+/**
+ * A licence just came into force for a store (granted, or resumed): close the owner's open request,
+ * if any, and give the store its tunnel if it has none — a portal store is made without one
+ * (docs/design/portal-build-2026-11.md). Neither can fail the grant: a tunnel Cloudflare refuses is
+ * recorded on the store and in the audit, exactly as createStore records it, and "Retry tunnel"
+ * fixes it later.
+ */
+async function afterLicenseActive(
+  admin: InternalAdminActor,
+  organizationId: string,
+  storeId: string,
+  options: { tunnel: boolean }
+): Promise<void> {
+  const now = new Date();
+  const closed = await TenantStoreModel.updateOne(
+    { storeId, ...OPEN_LICENSE_REQUEST },
+    { $set: { "licenseRequest.closedAt": now } }
+  );
+  if (closed.modifiedCount) {
+    await auditAdmin(admin, {
+      organizationId,
+      storeId,
+      action: "store.license_request.close",
+      targetType: "store",
+      targetId: storeId,
+      metadata: { closedAt: now.toISOString() }
+    });
+  }
+  if (!options.tunnel) return;
+  const store = (await TenantStoreModel.findOne({ storeId }).select("storeId name tunnelUrl tunnelDeletedAt createdVia").lean()) as Doc | null;
+  if (!store || store.tunnelUrl || store.tunnelDeletedAt) return;
+  try {
+    const label = await freeTunnelLabel(baseTunnelLabel(store), storeId);
+    const tunnel = await provisionStoreTunnel(storeId, label);
+    await auditAdmin(admin, {
+      organizationId,
+      storeId,
+      action: "store.tunnel.provision",
+      targetType: "store",
+      targetId: storeId,
+      metadata: { status: tunnel.status, label, onLicenseGrant: true, ...(tunnel.status === "failed" ? { error: tunnel.message } : {}) }
+    });
+    if (tunnel.status === "ok") scheduleNotify({ organizationId, storeId, reason: "tunnel.rotate" });
+  } catch (error) {
+    console.error(`[license-grant] tunnel for ${storeId}:`, error instanceof Error ? error.message : error);
+  }
+}
 
 export function licenseView(license: Doc, covered: CoveredStore[] = [], storeName: string | null = null) {
   const ends = asDate(license.entitlementExpiresAt);
@@ -380,7 +449,13 @@ export function checkNewLicense(input: NewLicense): void {
 }
 
 /** Issue a store's license (store-wise). 409 LICENSE_EXISTS when it has one. */
-export async function issueStoreLicense(admin: InternalAdminActor, organizationId: string, store: CoveredStore, input: NewLicense) {
+export async function issueStoreLicense(
+  admin: InternalAdminActor,
+  organizationId: string,
+  store: CoveredStore,
+  input: NewLicense,
+  options: { tunnel?: boolean } = {}
+) {
   const existing = await ownStoreLicense(organizationId, store.storeId);
   if (existing) throw storeLicenseExists(existing);
   let license: Doc;
@@ -392,6 +467,9 @@ export async function issueStoreLicense(admin: InternalAdminActor, organizationI
   }
   await auditLicense(admin, "license.create", license, { plan: license.plan, entitlementExpiresAt: license.entitlementExpiresAt });
   scheduleNotify({ organizationId, storeId: store.storeId, reason: "store.license.change" });
+  // The tunnel only on the grant routes (createLicense, upsertStoreLicense): createStore, which also
+  // calls this, provisions its own straight after.
+  await afterLicenseActive(admin, organizationId, store.storeId, { tunnel: options.tunnel ?? false });
   return licenseView(license, [store], store.name);
 }
 
@@ -400,7 +478,7 @@ export async function createLicense(admin: InternalAdminActor, organizationId: s
   await requireOrg(organizationId);
   const store = (await TenantStoreModel.findOne({ organizationId, storeId: body.storeId }).select("storeId name").lean()) as Doc | null;
   if (!store) throw new ControlPlaneError(400, "STORE_UNKNOWN", "storeId: not a known store");
-  return issueStoreLicense(admin, organizationId, { storeId: String(store.storeId), name: String(store.name) }, body);
+  return issueStoreLicense(admin, organizationId, { storeId: String(store.storeId), name: String(store.name) }, body, { tunnel: true });
 }
 
 /** Every license of an organization's stores, cancelled ones too, newest first, each with its store. */
@@ -525,6 +603,10 @@ export async function updateLicense(admin: InternalAdminActor, organizationId: s
   if (covered.length) {
     scheduleNotify({ organizationId, storeIds: covered.map((store) => store.storeId), reason: "license.change" });
   }
+  // Resumed or renewed back into force: the same as a grant for the owner's request and the tunnel.
+  if (isEntitled(updated) && !isEntitled(current, now)) {
+    for (const store of covered) await afterLicenseActive(admin, organizationId, store.storeId, { tunnel: true });
+  }
   return licenseView(updated, body.status === "cancelled" ? [] : covered, updated.storeId ? (covered[0]?.name ?? null) : null);
 }
 
@@ -552,7 +634,8 @@ export async function upsertStoreLicense(admin: InternalAdminActor, storeId: str
         offlineGraceDays: body.offlineGraceDays,
         maxPcsPerStore: body.maxPcsPerStore,
         notes: body.notes ?? undefined
-      }
+      },
+      { tunnel: true }
     );
     return { created: true, license };
   }

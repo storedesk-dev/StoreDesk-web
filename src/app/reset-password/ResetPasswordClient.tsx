@@ -157,7 +157,7 @@ export function ResetPasswordClient() {
                   {state.kind === "sending" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Mail className="h-4 w-4" aria-hidden />}
                   Send me a code
                 </button>
-                <button type="button" onClick={() => setStep("choose")} className="w-full text-sm text-slate-600 underline">
+                <button type="button" onClick={() => setStep("choose")} className="min-h-11 w-full text-sm text-slate-600 underline">
                   I already have a code
                 </button>
               </form>

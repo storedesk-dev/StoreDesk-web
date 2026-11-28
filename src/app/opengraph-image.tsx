@@ -10,6 +10,6 @@ export default function OpengraphImage() {
   return ogCard({
     headline: "Know what you make on every item in the store.",
     subline: "Price book, supplier costs and register sales on your back-office PC. Works with Verifone Commander.",
-    screenshot: "screenshots/desktop-dashboard.png"
+    screenshot: "screenshots/desktop-dashboard-20261127.png"
   });
 }

@@ -165,6 +165,19 @@ export interface StoreTunnel {
   message?: string | null;
 }
 
+/**
+ * A licence the store's owner asked for from the portal (TenantStore.licenseRequest). Open while
+ * `closedAt` is empty. `requestedBy` is the owner's app-user id.
+ */
+export interface LicenseRequest {
+  requestedAt: string;
+  requestedBy: string;
+  plan: IssuablePlan;
+  term: "1y" | "5y" | "other";
+  note?: string | null;
+  closedAt?: string | null;
+}
+
 export interface Store {
   storeId: string;
   organizationId: string;
@@ -180,6 +193,10 @@ export interface Store {
   installation?: StoreInstallationSummary | null;
   tunnel?: StoreTunnel | null;
   createdAt?: string;
+  /** Who made the store: an admin here, or its owner on the portal. Missing on older reads. */
+  createdVia?: "admin" | "portal";
+  /** The owner's licence request, when there is one. Missing until the API returns it. */
+  licenseRequest?: LicenseRequest | null;
 }
 
 /** true / false once answered; null while not answered (the apps show a fuel page only on true). */
@@ -400,7 +417,48 @@ export interface AuditPage {
   actions?: string[];
 }
 
+/**
+ * One row of `GET /api/v1/admin/audit` — every store's log, or one store's — in the shape that
+ * route answers (staff only). `summary` is plain words; `action` is the `area.thing.verb` code.
+ */
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actorEmail: string | null;
+  action: string;
+  storeId: string | null;
+  storeName: string | null;
+  summary: string | null;
+}
+
+export interface AuditList {
+  entries: AuditEntry[];
+  nextCursor: string | null;
+}
+
+/** Filters for `GET /api/v1/admin/audit`. `from` / `to` are ISO 8601 instants. */
+export interface AuditListParams {
+  storeId?: string | null;
+  from?: string | null;
+  to?: string | null;
+  action?: string | null;
+  actor?: string | null;
+  cursor?: string | null;
+}
+
+/** The query string for `GET /api/v1/admin/audit`; empty filters are left out. */
+export function auditQuery(params: AuditListParams): string {
+  const q = new URLSearchParams();
+  for (const key of ["storeId", "from", "to", "action", "actor", "cursor"] as const) {
+    const value = params[key]?.trim();
+    if (value) q.set(key, value);
+  }
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 export type AttentionKind =
+  | "license_requested"
   | "pc_not_activated"
   | "license_ending"
   | "store_unlicensed"
@@ -416,9 +474,11 @@ export interface AttentionItem {
   storeName?: string | null;
   licenseId?: string | null;
   licenseNumber?: string | null;
-  /** Key issued / license end / last seen, depending on the kind. */
+  /** Key issued / license end / last seen / licence asked for, depending on the kind. */
   at?: string | null;
   message?: string | null;
+  /** `license_requested` only: what the owner asked for. */
+  licenseRequest?: LicenseRequest | null;
 }
 
 export interface Dashboard {
@@ -695,6 +755,9 @@ export const api = {
     request<{ ok: true }>("DELETE", `${user(orgId, appUserId)}/assignments/${enc(assignmentId)}`),
 
   // Activity
+  /** Every store's log, or one store's with `storeId`: newest first, a page at a time. */
+  listAudit: (params: AuditListParams = {}) => request<AuditList>("GET", `${ADMIN}/audit${auditQuery(params)}`),
+  /** The older per-organization log; the console reads `listAudit` now. */
   audit: (orgId: string, params: { cursor?: string | null; action?: string; limit?: number }) => {
     const q = new URLSearchParams();
     if (params.cursor) q.set("cursor", params.cursor);

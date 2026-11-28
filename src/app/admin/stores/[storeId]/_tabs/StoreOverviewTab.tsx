@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/components/ToastContext";
 import { api, errorMessage, type Store, type StoreStatus } from "../../../_lib/api";
-import { US_TIME_ZONES, formatDate, timeZoneLabel } from "../../../_lib/format";
+import { US_TIME_ZONES, formatLocalDate, timeZoneLabel } from "../../../_lib/format";
 import {
   Button,
   Card,
@@ -53,16 +53,16 @@ export function StoreOverviewTab({ storeId, store, refreshStore }: StoreTabProps
             { label: "Contact e-mail", value: store.contactEmail || <span className="text-slate-400">—</span> },
             { label: "Status", value: <StoreStatusChip status={store.status} /> },
             {
-              label: "License",
+              label: "Licence",
               value: (
                 <span className="flex flex-wrap items-center gap-2">
                   <StoreLicenseChip license={store.license} />
-                  {store.license ? <span className="font-mono text-[12px] text-slate-500">{store.license.licenseNumber}</span> : null}
+                  {store.license ? <span className="break-all font-mono text-[12px] text-slate-500">{store.license.licenseNumber}</span> : null}
                 </span>
               )
             },
-            { label: "Created", value: formatDate(store.createdAt) },
-            { label: "Store id", value: <span className="font-mono text-[12px]">{store.storeId}</span> }
+            { label: "Created", value: formatLocalDate(store.createdAt) },
+            { label: "Store id", value: <span className="break-all font-mono text-[12px]">{store.storeId}</span> }
           ]}
         />
       </Card>

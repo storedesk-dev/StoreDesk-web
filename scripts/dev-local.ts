@@ -12,32 +12,85 @@
  * DEV_LOCAL_KEEP=CLOUDFLARE_API_TOKEN,RESEND_API_KEY,…
  *
  * Optional env: DEV_ADMIN_EMAIL, DEV_ADMIN_PASSWORD, DEV_USER_PASSWORD, PORT.
+ *
+ * `npm run dev:demo` (DEV_LOCAL_DATA_DIR set): the same, but the database lives in
+ * <dir>/db on a fixed port (DEV_LOCAL_MONGO_PORT, default 27027) and survives a
+ * restart. It is seeded only while empty; the printed logins, the setup key and the
+ * STORE_SECRET_KEY that encrypts the saved data are kept in <dir>/seed.json (mode 600,
+ * local only, gitignored). Delete the folder to start fresh.
  */
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 
 import { DEV_LOCAL_BLANKED_ENV } from "../src/lib/dev-local-env";
 
 const BLANKED: readonly string[] = DEV_LOCAL_BLANKED_ENV;
 
+type Seed = Awaited<ReturnType<typeof import("../src/lib/dev-seed").seedDevData>>;
+/** What a persistent run keeps between starts: the printed seed and the key its secrets are sealed with. */
+type Saved = { seed: Seed; storeSecretKey: string };
+
+/** Stopped on a failed start too, so a crash never leaves a mongod holding the fixed port. */
+let running: { replSet: MongoMemoryReplSet; keepFiles: boolean } | null = null;
+
 async function main() {
   const keep = new Set((process.env.DEV_LOCAL_KEEP ?? "").split(",").map((key) => key.trim()).filter(Boolean));
   for (const key of BLANKED) if (!keep.has(key)) process.env[key] = "";
-  process.env.STORE_SECRET_KEY ||= randomBytes(32).toString("base64url");
+  const dataDir = process.env.DEV_LOCAL_DATA_DIR ? path.resolve(process.env.DEV_LOCAL_DATA_DIR) : null;
+  const seedFile = dataDir ? path.join(dataDir, "seed.json") : null;
+  const saved: Saved | null = seedFile && existsSync(seedFile) ? (JSON.parse(readFileSync(seedFile, "utf8")) as Saved) : null;
+  // A saved database is sealed with the key it was made with; a new key would make its secrets unreadable.
+  process.env.STORE_SECRET_KEY ||= saved?.storeSecretKey || randomBytes(32).toString("base64url");
 
-  console.log("[dev:local] starting an in-memory MongoDB replica set…");
-  const replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
+  let replSet: MongoMemoryReplSet;
+  if (dataDir) {
+    const dbPath = path.join(dataDir, "db");
+    mkdirSync(dbPath, { recursive: true, mode: 0o700 });
+    const port = Number(process.env.DEV_LOCAL_MONGO_PORT || 27027);
+    console.log(`[dev:local] starting MongoDB on port ${port} with its data in ${dbPath}…`);
+    // A saved replica set names its port; if that port is taken, MongoDB starts elsewhere and refuses its own config.
+    replSet = await MongoMemoryReplSet.create({
+      replSet: { count: 1, storageEngine: "wiredTiger" },
+      instanceOpts: [{ dbPath, port, storageEngine: "wiredTiger" }]
+    }).catch((error: unknown) => {
+      throw new Error(`could not start the saved database on port ${port} (in use? set DEV_LOCAL_MONGO_PORT): ${String(error)}`);
+    });
+    running = { replSet, keepFiles: true };
+  } else {
+    console.log("[dev:local] starting an in-memory MongoDB replica set…");
+    replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
+    running = { replSet, keepFiles: false };
+  }
   const uri = replSet.getUri("storedesk_dev");
   process.env.MONGODB_URI = uri;
 
   const { seedDevData } = await import("../src/lib/dev-seed");
+  const { connectDb } = await import("../src/lib/db");
+  const { InternalAdminModel } = await import("../src/models/ControlPlane");
   const mongoose = (await import("mongoose")).default;
-  const seed = await seedDevData({
-    adminEmail: process.env.DEV_ADMIN_EMAIL,
-    adminPassword: process.env.DEV_ADMIN_PASSWORD,
-    userPassword: process.env.DEV_USER_PASSWORD
-  });
+  await connectDb();
+  // Not "no collections": connecting builds every model's indexes, which creates the collections.
+  // The seed's first write is the staff admin, so no admin means nothing was seeded.
+  const empty = (await InternalAdminModel.countDocuments()) === 0;
+  let seed: Seed;
+  if (empty || !saved) {
+    if (!empty) throw new Error(`${dataDir} has a database but no seed.json; delete the folder to start fresh`);
+    seed = await seedDevData({
+      adminEmail: process.env.DEV_ADMIN_EMAIL,
+      adminPassword: process.env.DEV_ADMIN_PASSWORD,
+      userPassword: process.env.DEV_USER_PASSWORD
+    });
+    if (seedFile) {
+      writeFileSync(seedFile, JSON.stringify({ seed, storeSecretKey: process.env.STORE_SECRET_KEY } satisfies Saved, null, 2), { mode: 0o600 });
+      chmodSync(seedFile, 0o600);
+    }
+  } else {
+    seed = saved.seed;
+    console.log(`[dev:local] Using saved local data in ${dataDir} (delete the folder to start fresh)`);
+  }
   await mongoose.disconnect();
 
   // No Cloudflare here, so stub the remote-status source (lib/remote-status.ts,
@@ -58,6 +111,8 @@ async function main() {
     "──────────────────────── StoreDesk control plane (local) ────────────────────────",
     `  Admin console   http://localhost:${port}/admin`,
     `  Staff sign-in   ${seed.admin.email}  /  ${seed.admin.password}`,
+    `  Customer portal http://portal.localhost:${port}`,
+    `  Portal sign-in  ${seed.portal.email}  /  ${seed.portal.password}   owner of ${seed.portal.store} (licence requested: ${seed.portal.licenseRequest})`,
     "",
     ...seed.organizations.flatMap((org) => [
       `  Organization    ${org.name}   org tag: ${org.slug}   licensing: ${org.licensing}`,
@@ -76,7 +131,7 @@ async function main() {
       ? ["", `  Setup key for ${seed.setupKey.store} (${seed.setupKey.expiresAt ? `expires ${seed.setupKey.expiresAt}` : "reusable"}):`, `    ${seed.setupKey.key}`]
       : []),
     "",
-    `  MongoDB         ${uri}  (in memory; gone on exit)`,
+    dataDir ? `  MongoDB         ${uri}  (saved in ${dataDir}; delete the folder to start fresh)` : `  MongoDB         ${uri}  (in memory; gone on exit)`,
     "  Cloudflare and e-mail are off: stores show the tunnel as not configured.",
     `  Remote status is stubbed: ${offlineStore ? `${offlineStore.name} offline since ${offlineSince.toTimeString().slice(0, 5)}, ` : ""}every other store online.`,
     "──────────────────────────────────────────────────────────────────────────────────",
@@ -95,7 +150,8 @@ async function main() {
     if (stopping) return;
     stopping = true;
     if (!child.killed) child.kill();
-    await replSet.stop().catch(() => undefined);
+    // Never clean up a saved database: doCleanup would remove its files.
+    await replSet.stop({ doCleanup: !dataDir }).catch(() => undefined);
     process.exit(code);
   };
   child.on("exit", (code) => void stop(code ?? 0));
@@ -103,7 +159,8 @@ async function main() {
   process.on("SIGTERM", () => void stop(0));
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error("[dev:local] failed:", error);
+  await running?.replSet.stop({ doCleanup: !running.keepFiles }).catch(() => undefined);
   process.exit(1);
 });

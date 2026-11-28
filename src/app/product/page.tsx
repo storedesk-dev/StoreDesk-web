@@ -1,228 +1,195 @@
 import Link from "next/link";
-import { ArrowRight, Check, Send, X } from "lucide-react";
-import { JsonLd, PageFrame, PageHero, Screenshot, Section, primaryButton, textLink } from "@/components/PageHero";
+import type React from "react";
+import {
+  Activity,
+  ArrowDownToLine,
+  BarChart3,
+  CalendarDays,
+  FileSpreadsheet,
+  Fuel,
+  Percent,
+  Printer,
+  ReceiptText,
+  Search,
+  Send,
+  Tags,
+  Truck,
+  type LucideIcon
+} from "lucide-react";
+import { JsonLd, PageFrame, PageHero, Screenshot, Section, primaryButton } from "@/components/PageHero";
 import { Packages } from "@/components/Packages";
-import { FAQ, faqJsonLd } from "@/lib/faq";
+import { VerifoneBadge } from "@/components/VerifoneBadge";
+import { PRODUCT_FAQ, faqJsonLd } from "@/lib/faq";
 import { SITE_URL, pageMetadata } from "@/lib/metadata";
-import { DOCS, PLANS } from "@/lib/site";
-import { PRODUCTS, PRODUCT_ORDER } from "./products";
+import { DOCS, GET_STOREDESK } from "@/lib/site";
+import { MarginChecker } from "./MarginChecker";
 
 export const metadata = pageMetadata({
-  title: "StoreDesk Desktop, Mobile, Service and Lottery",
+  title: "StoreDesk Backoffice: your price book and sales reports",
   absoluteTitle: true,
   description:
-    "What each StoreDesk app does, what it reads from and sends to your Verifone Commander, and what keeps working with the internet down.",
+    "Change a price from the PC or phone and the register confirms it; every supplier's cost; today's sales and daily, monthly and fuel reports. For Verifone Commander stores.",
   path: "/product"
 });
 
 const PAGE_URL = `${SITE_URL}/product`;
 
-/** In-page links, wrapping onto a second line on a phone. */
-const ON_THIS_PAGE = [
-  { href: "#apps", label: "The four apps" },
-  { href: "#register", label: "Your register" },
-  { href: "#offline", label: "Internet down" },
-  { href: "#packages", label: "Packages" },
-  { href: "#questions", label: "Questions" }
+/**
+ * Backoffice (the shared hero first), on the two things StoreDesk sells: the price book, then sales reports; then Try it,
+ * the packages and the questions. One URL for what used to be the product overview, the Desktop,
+ * Mobile and Service pages and /how-it-works; next.config.ts sends each old address to an anchor
+ * here, and those anchors (#desktop, #mobile, #where-it-runs, #service) are on the price book.
+ */
+
+/**
+ * What the price book does. Checked against the apps (2026-11-27): search by name or UPC
+ * (ProductsControlPanel) and scanning on the phone; price groups (PriceGroupsPage); Register
+ * Changes with read-back, off until turned on; vendor prices and margins (Cost Analysis, the phone's
+ * Vendor prices); deals are shown with what they make and are still changed on the register itself;
+ * Export to Excel on the price book.
+ */
+const PRICE_BOOK: Capability[] = [
+  { icon: Search, title: "Find any item", line: "Search by name or UPC, or scan the barcode with your phone." },
+  { icon: Tags, title: "Change prices", line: "One item or a whole price group, from the PC or the phone." },
+  {
+    icon: Send,
+    title: "Send to the register",
+    line: "Changes go to your Commander and are read back to confirm. Off until you turn it on, and confirmed by a person."
+  },
+  { icon: Truck, title: "Supplier costs", line: "Every vendor's cost for each item, cheapest first." },
+  { icon: Percent, title: "Margins", line: "See the margin on each item before you change the price." },
+  { icon: FileSpreadsheet, title: "Deals and Excel", line: "See each deal and what it really makes. Export the price book to Excel." }
 ];
 
-const READS = [
-  "The PLU list, prices and departments",
-  "Daily, shift and monthly sales reports",
-  "Single transactions, for the sales history",
-  "Deals and fuel prices"
+/**
+ * What the reports do. Checked against the apps: the dashboard and the phone's today; daily, shift
+ * and monthly reports with Print and Export to Excel (PosDailyTab, MonthlyReportsTab); every
+ * transaction, searchable, with Print and Excel (TransactionsPage); Analytics; fuel by pump and grade.
+ */
+const REPORTS: Capability[] = [
+  { icon: Activity, title: "Today's sales", line: "As they ring, on the PC and your phone." },
+  { icon: CalendarDays, title: "Daily and monthly", line: "Daily, shift and monthly reports from the register." },
+  { icon: ReceiptText, title: "Transactions", line: "Every sale, searchable, down to the ticket." },
+  { icon: BarChart3, title: "Analytics", line: "Trends by day and hour, and sales by weekday." },
+  { icon: Fuel, title: "Fuel", line: "Sales by pump and grade, with today's prices." },
+  { icon: Printer, title: "Print and Excel", line: "Print any report, or export it to Excel." }
 ];
-/** A person starts each send (Register Changes, or Save and send on the phone). */
-const ON_REQUEST = [
-  "An item change you saved: price, details or a new item",
-  "Checked first, only the changed fields sent, then read back"
-];
-/** True whatever the settings say: StoreDesk has no way to do any of these. */
-const NEVER = ["Edit, void or refund a sale", "Touch card processing or the pumps", "Send anything on its own, without a person"];
 
-const OFFLINE = [
-  { what: "The register and the store PC", state: "Keep working. They talk over your store network." },
-  { what: "StoreDesk Desktop", state: "Keeps working. It runs on the same PC." },
-  { what: "Signing in", state: `Keeps working. Passwords are checked on the store PC, and a session lasts ${PLANS.offlineSessionHours} hours.` },
-  { what: "StoreDesk Mobile away from the store", state: "Waits for the line, unless an admin has turned on local network access for the store Wi-Fi." },
-  { what: "The Google Sheet", state: "Writes the days it missed once the line is back." }
-];
+type Capability = { icon: LucideIcon; title: string; line: string };
+
+/** A grid of what a section does (icon, a short bold title, one plain line), beside the real screen. */
+function Capabilities({ items, screen, more }: { items: Capability[]; screen: { src: string; alt: string }; more?: React.ReactNode }) {
+  return (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-12">
+      <div className="min-w-0">
+        <ul data-reveal="group" className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+          {items.map((item, i) => (
+            <li key={item.title} data-reveal-item style={{ ["--i" as string]: i }} className="flex gap-3.5">
+              <span className="sd-icon-tile !h-10 !w-10">
+                <item.icon className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[17px] font-bold tracking-[-0.01em]">{item.title}</span>
+                <span className="mt-0.5 block text-[15px] leading-snug text-[var(--muted)]">{item.line}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {more ? <div className="mt-6">{more}</div> : null}
+      </div>
+      <div data-reveal="right">
+        <Screenshot src={screen.src} alt={screen.alt} sizes="(min-width: 1024px) 560px, 92vw" />
+      </div>
+    </div>
+  );
+}
 
 export default function ProductPage() {
   return (
     <>
       {/* The FAQ is emitted from the same array the page renders, so the two cannot drift. */}
-      <JsonLd data={{ "@context": "https://schema.org", ...faqJsonLd(PAGE_URL) }} />
+      <JsonLd data={{ "@context": "https://schema.org", ...faqJsonLd(PAGE_URL, PRODUCT_FAQ) }} />
       <PageFrame>
         <PageHero
           trail={[
             { name: "Home", path: "/" },
-            { name: "Product", path: "/product" }
+            { name: "Backoffice", path: "/product" }
           ]}
-          eyebrow="Product"
-          title={
-            <>
-              Your back office, <em className="sd-grad">on the PC you already have</em>
-            </>
-          }
-          lede="StoreDesk Desktop and Service on the back-office PC. StoreDesk Mobile on staff phones. StoreDesk Lottery at the ticket counter, if you want it. Your store data stays on the store PC."
+          title="Price book and reports."
+          lede="On your office PC and your phone."
           actions={
             <>
-              <Link href="/contact" className={primaryButton}>
-                Ask about your store
+              <Link href={GET_STOREDESK.href} className={primaryButton}>
+                <ArrowDownToLine className="h-4 w-4" aria-hidden />
+                {GET_STOREDESK.label}
               </Link>
-              <Link href="/how-it-works" className={textLink}>
-                How setup goes
-              </Link>
+              <VerifoneBadge />
             </>
           }
+          stage="emerald"
           aside={
             <Screenshot
-              src="/screenshots/desktop-dashboard.png"
-              alt="StoreDesk Desktop dashboard for a demo store: today's sales, tax, fuel gallons, lottery net and cash expected"
+              src="/screenshots/desktop-price-book-20261127.png"
+              alt="StoreDesk Desktop products: the price book with departments on the left and each item's UPC, department and price"
+              sizes="(min-width: 1024px) 560px, 85vw"
               priority
-              caption="StoreDesk Desktop, in the demo store."
             />
           }
-        />
-
-        <nav aria-label="On this page" className="border-b border-[var(--line)] bg-white">
-          <ul className="mx-auto flex max-w-6xl flex-wrap gap-x-6 px-4 sm:px-6">
-            {ON_THIS_PAGE.map((item) => (
-              <li key={item.href}>
-                <a href={item.href} className="inline-flex min-h-12 items-center text-[16px] font-semibold text-[var(--blue-ink)] hover:underline">
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <Section id="apps" title="Four apps, each with one job" tone="wash">
-          <ul className="border-t border-[var(--line-strong)]">
-            {PRODUCT_ORDER.map((key) => {
-              const product = PRODUCTS[key];
-              return (
-                // The id keeps the old /product#desktop style links landing on the right app.
-                <li key={key} id={key} className="grid gap-6 border-b border-[var(--line-strong)] py-10 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-                  <div>
-                    <h3 className="sd-h3 text-[24px]">{product.name}</h3>
-                    <p className="mt-2 text-[17px] leading-relaxed text-[var(--muted)]">{product.line}</p>
-                    <Link href={product.href} className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-[16px] font-bold text-[var(--blue-ink)] hover:underline">
-                      All about {product.name}
-                      <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
-                  </div>
-                  <ul className="space-y-2.5">
-                    {product.jobs.slice(0, 4).map((job) => (
-                      <li key={job} className="flex gap-3 text-[17px] leading-snug">
-                        <Check className="mt-0.5 h-5 w-5 shrink-0 text-[var(--green-ink)]" aria-hidden />
-                        <span className="min-w-0">{job}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
-          </ul>
-        </Section>
-
-        <Section
-          id="register"
-          title="It reads your register. It sends only what a person sends."
-          lede="Sending to the register is off until you turn it on for a role, and every send is started and confirmed by a person. Deals and fuel prices are still changed on the register."
-          tone="white"
         >
-          <div className="grid gap-10 md:grid-cols-3">
-            <div className="border-t-[3px] border-[var(--green)] pt-4">
-              <h3 className="sd-h3">StoreDesk reads</h3>
-              <ul className="mt-4 space-y-3">
-                {READS.map((r) => (
-                  <li key={r} className="flex gap-3 text-[17px] leading-snug">
-                    <Check className="mt-0.5 h-5 w-5 shrink-0 text-[var(--green-ink)]" aria-hidden />
-                    {r}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="border-t-[3px] border-[var(--blue)] pt-4">
-              <h3 className="sd-h3">Only when you send it</h3>
-              <ul className="mt-4 space-y-3">
-                {ON_REQUEST.map((r) => (
-                  <li key={r} className="flex gap-3 text-[17px] leading-snug">
-                    <Send className="mt-0.5 h-5 w-5 shrink-0 text-[var(--blue-ink)]" aria-hidden />
-                    {r}
-                  </li>
-                ))}
-              </ul>
-              <a href={DOCS.topic("page.registerChanges")} className="mt-4 inline-flex min-h-11 items-center text-[16px] font-bold text-[var(--blue-ink)] hover:underline">
-                How sending to the register works
+          <p className="mt-3 text-[16px] font-semibold text-[var(--muted)]">Works with Verifone Commander. Not Gilbarco Passport yet.</p>
+        </PageHero>
+
+        {/*
+          1. The price book, explained: what it does, each line checked against StoreDesk Desktop and
+          Mobile today, beside the real screen. Old links to the app pages and /how-it-works land here.
+        */}
+        <Section id="price-book" title="Price book" tone="wash">
+          <span id="desktop" aria-hidden />
+          <span id="mobile" aria-hidden />
+          <span id="where-it-runs" aria-hidden />
+          <span id="service" aria-hidden />
+          <Capabilities
+            items={PRICE_BOOK}
+            screen={{
+              src: "/screenshots/desktop-price-book-20261127.png",
+              alt: "StoreDesk Desktop products: the price book with departments on the left and each item's UPC, department and price"
+            }}
+            more={
+              <a href={DOCS.registerChanges} className="sd-more">
+                How sending works
               </a>
-            </div>
-            <div className="border-t-[3px] border-[var(--red-ink)] pt-4">
-              <h3 className="sd-h3">StoreDesk never</h3>
-              <ul className="mt-4 space-y-3">
-                {NEVER.map((r) => (
-                  <li key={r} className="flex gap-3 text-[17px] leading-snug">
-                    <X className="mt-0.5 h-5 w-5 shrink-0 text-[var(--red-ink)]" aria-hidden />
-                    {r}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+            }
+          />
         </Section>
 
-        <Section
-          id="offline"
-          title="When the internet goes down, the store keeps trading"
-          lede="The register and the store PC talk over your own store network. After a restart, StoreDesk Service starts itself and catches up."
-          tone="wash"
-        >
-          <dl className="divide-y divide-[var(--line)] border-y border-[var(--line)] bg-white">
-            {OFFLINE.map((row) => (
-              <div key={row.what} className="grid gap-1 px-5 py-4 md:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] md:gap-6">
-                <dt className="text-[17px] font-bold">{row.what}</dt>
-                <dd className="text-[17px] text-[var(--muted)]">{row.state}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-6 text-[17px]">
-            <Link href="/how-it-works#offline" className="sd-link">
-              Try it: switch the internet off
-            </Link>
-          </p>
+        {/* 2. Sales reports, explained the same way. */}
+        <Section id="reports" title="Sales reports" tone="emerald">
+          <span id="transactions" aria-hidden />
+          <span id="analytics" aria-hidden />
+          <Capabilities
+            items={REPORTS}
+            screen={{
+              src: "/screenshots/desktop-reports-20261127.png",
+              alt: "StoreDesk Desktop daily report: full total, sales, inside sales, lottery net, cash expected and fuel by grade"
+            }}
+          />
         </Section>
 
-        <Section
-          id="packages"
-          title={
-            <>
-              Three packages, <em className="sd-grad">one licence per store</em>
-            </>
-          }
-          lede="The back office, the lottery counter, or both. We agree the price with each store."
-          tone="wash"
-        >
+        <Section id="margin" title="Try it" tone="wash">
+          <MarginChecker />
+        </Section>
+
+        <Section id="packages" title="Packages" tone="emerald">
           <Packages />
+          <p className="mt-5 text-[15px] text-[var(--muted)]">One licence per store. See all your stores in one place in the portal.</p>
         </Section>
 
-        <Section id="questions" title="What stores ask before they start" tone="white" width="narrow">
+        <Section id="questions" title="Questions" tone="white" width="narrow">
           <dl className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
-            {FAQ.map((entry) => (
-              <div key={entry.question} className="py-6">
-                <dt className="text-[19px] font-extrabold tracking-[-0.01em]">{entry.question}</dt>
-                <dd className="mt-2 text-[17px] leading-relaxed text-[var(--muted)]">
-                  {entry.answer}
-                  {entry.href ? (
-                    <>
-                      {" "}
-                      <a href={entry.href} className="whitespace-nowrap font-bold text-[var(--blue-ink)] hover:underline">
-                        More on this<span className="sr-only">: {entry.question}</span>
-                      </a>
-                    </>
-                  ) : null}
-                </dd>
+            {PRODUCT_FAQ.map((entry) => (
+              <div key={entry.question} className="py-5">
+                <dt className="text-[19px] font-bold tracking-[-0.01em]">{entry.question}</dt>
+                <dd className="mt-2 max-w-[68ch] text-[17px] leading-relaxed text-[var(--muted)]">{entry.answer}</dd>
               </div>
             ))}
           </dl>

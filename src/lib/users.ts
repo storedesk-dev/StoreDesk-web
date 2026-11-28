@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { connectDb } from "@/lib/db";
-import { AppUserModel, OrganizationModel, TenantStoreModel, UserAssignmentModel } from "@/models/ControlPlane";
+import { AppUserModel, OrganizationModel, PortalSessionModel, TenantStoreModel, UserAssignmentModel } from "@/models/ControlPlane";
 import { ControlPlaneError, hashSecret, publicId, randomSecret } from "@/lib/control-plane-security";
 import { revokePersonLottery } from "@/lib/lottery-refresh";
 import { auditAdmin } from "@/lib/audit";
@@ -512,6 +512,8 @@ export async function setUserPassword(admin: InternalAdminActor, organizationId:
       $unset: { enrollmentSecretHash: 1 }
     }
   );
+  // Signed-in portal sessions end with the old password.
+  await PortalSessionModel.deleteMany({ appUserId });
   await auditAdmin(admin, {
     organizationId,
     action: "user.password_set",

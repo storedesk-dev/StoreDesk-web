@@ -8,7 +8,7 @@ import { LicenseCard, NewLicenseFields, validNewLicense } from "../../../_compon
 import type { StoreTabProps } from "./shared";
 
 /**
- * Store · License. A licence covers this store and nothing else (D-22), so there is one to show:
+ * Setup & PC · Licence. A licence covers this store and nothing else (D-22), so there is one to show:
  * renew, suspend, edit or cancel it, or issue one when the store has none.
  *
  * The list is still read per organization until S6 moves that route; only this store's own row can
@@ -29,7 +29,7 @@ export function LicenseTab({ storeId, store, refreshStore }: StoreTabProps) {
     refreshStore();
   };
   const own = data?.licenses.find((l) => l.storeId === storeId && l.status !== "cancelled") ?? null;
-  if (own) return <LicenseCard orgId={store.organizationId} license={own} title="License" onChanged={refresh} showCovered={false} />;
+  if (own) return <LicenseCard orgId={store.organizationId} license={own} title="Licence" onChanged={refresh} showCovered={false} />;
 
   async function issue() {
     if (!validNewLicense(newLicense)) return;
@@ -37,17 +37,17 @@ export function LicenseTab({ storeId, store, refreshStore }: StoreTabProps) {
     setIssueError(null);
     try {
       const res = await api.upsertStoreLicense(storeId, newLicense);
-      toast(`License ${res.license?.licenseNumber ?? ""} issued to ${store.name}`, "success");
+      toast(`Licence ${res.license?.licenseNumber ?? ""} added to ${store.name}`, "success");
       refresh();
     } catch (e) {
-      setIssueError(errorMessage(e, "Couldn't issue the license."));
+      setIssueError(errorMessage(e, "Couldn't add the licence."));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Card title="License" description="Every store has its own license.">
+    <Card title="Licence" description="Every store has its own licence.">
       <form
         className="max-w-lg space-y-3"
         onSubmit={(e) => {
@@ -55,12 +55,12 @@ export function LicenseTab({ storeId, store, refreshStore }: StoreTabProps) {
           void issue();
         }}
       >
-        <Notice tone="red">This store is Unlicensed — its PC can&apos;t activate and sign-in is refused.</Notice>
+        <Notice tone="red">No licence. The store PC can&apos;t be set up and nobody can sign in until it has one.</Notice>
         <NewLicenseFields value={newLicense} onChange={setNewLicense} />
         {issueError ? <Notice tone="red">{issueError}</Notice> : null}
         <div className="flex justify-end">
           <Button type="submit" variant="primary" busy={busy} disabled={!validNewLicense(newLicense)}>
-            Issue license
+            Add licence
           </Button>
         </div>
       </form>

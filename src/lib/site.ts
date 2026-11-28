@@ -45,16 +45,12 @@ export const CAPABILITIES = {
   registerChanges: "Change an item's price or details and save it to the register, one item at a time, checked and read back",
   /** transactions + POS reports — Features/PosReports */
   posReports: "Daily, shift and monthly sales pulled from the register, down to single transactions",
-  /** Features/SalesTax — StateRules.Supported is ["GA"] */
-  salesTax: "Georgia ST-3 sales tax returns generated as filing-ready XML",
   /** Integrations/Google */
   sheets: "Daily sales written to a Google Sheet you own",
   /** mobileScanner + mobilePriceBook */
   scanner: "Scan a barcode on the shop floor and see cost, price and margin",
   /** userManagement — page key `userManagement`, "Users and Roles" */
   roles: "Staff accounts you create, and per-screen control over what each person opens",
-  /** store-desk-lottery — StoreDesk Lottery, its own app on the lottery PC */
-  lottery: "Instant-ticket rack, packs and shift close by scanner on the lottery PC, with the day's lottery cash sent to StoreDesk"
 } as const;
 
 /** Real limits from the control plane, not aspirational ones. */
@@ -62,74 +58,145 @@ export const PLANS = {
   /** A license's default PCs per store. */
   defaultMaxWorkers: 1,
   /** CLIENT_SESSION_TTL_SECONDS — one retail shift. */
-  offlineSessionHours: 12,
-  /** issueSetupKeyEmail */
-  setupKeyHours: 24
+  offlineSessionHours: 12
+  // Setup keys are reusable and never expire (lib/setup.ts), so there is no key lifetime here.
 } as const;
 
 /**
- * What a store can buy. Three packages, one licence per store each; the price is agreed per store,
- * so the site names no price.
+ * What a store can buy. Three packages, one licence per store each. The site names no price. A card is the name, two or three short bullets and a button.
+ * `georgia` adds the Georgia Lottery logo line (GeorgiaLotteryBadge); StoreDesk Lottery is coming soon.
  */
-export const PACKAGES = [
+export type PackageId = "backoffice" | "backoffice-lottery" | "lottery";
+export const PACKAGES: ReadonlyArray<{
+  id: PackageId;
+  name: string;
+  points: readonly string[];
+  georgia?: boolean;
+  featured: boolean;
+}> = [
   {
-    id: "back-office",
-    name: "Back office",
-    line: "The store's back office, on its PC and the staff phones.",
-    apps: ["StoreDesk Desktop", "StoreDesk Service", "StoreDesk Mobile"],
-    points: ["Price book, supplier costs and margins", "Price changes sent to the register", "Sales, fuel, reports and sales tax", "The phone app for the shop floor"],
+    id: "backoffice",
+    name: "Backoffice",
+    points: ["Know your margin on every item", "Change a price and send it to the register", "See today's sales from anywhere"],
     featured: false
   },
   {
-    id: "back-office-lottery",
-    name: "Back office + Lottery",
-    line: "Everything: the back office, the phones and the lottery counter.",
-    apps: ["StoreDesk Desktop", "StoreDesk Service", "StoreDesk Mobile", "StoreDesk Lottery"],
-    points: ["All of Back office", "The lottery counter PC", "Lottery figures beside the store's sales", "One licence, one place to ask"],
+    id: "backoffice-lottery",
+    name: "Backoffice + Lottery",
+    points: ["Everything in Backoffice", "Close lottery shifts by scanner", "Lottery figures next to your sales"],
     featured: true
   },
   {
     id: "lottery",
     name: "Lottery",
-    line: "Just the lottery counter, on its own PC. No back office or register needed.",
-    apps: ["StoreDesk Lottery"],
-    points: ["Receive packs and put them out", "Close each shift by scanning the rack", "What sold and what the drawer owes", "Georgia Lottery instant tickets, for now"],
+    points: ["Close each shift by scanning the rack", "Know what the drawer owes"],
+    georgia: true,
     featured: false
   }
-] as const;
+];
+
+/**
+ * The people and terms behind StoreDesk, for the pages that speak to an owner: the founder block
+ * and the phone line. The price fields (priceFrom, monthToMonth, trialDays) are kept for later and
+ * render nowhere for now (owner, 2026-11-27). Every field is null until the owner fills it in, and every line
+ * that uses one renders only when it is set: never placeholder text.
+ */
+export const CONTACT: {
+  founderName: string | null;
+  /** A path under public/, e.g. "/brand/founder.jpg". */
+  founderPhoto: string | null;
+  town: string | null;
+  /** As dialled, e.g. "+1 404 555 0100"; shown as written. */
+  phone: string | null;
+  hours: string | null;
+  helloEmail: string | null;
+  /** Dollars per store a month, e.g. 79. */
+  priceFrom: number | null;
+  monthToMonth: boolean | null;
+  trialDays: number | null;
+  liveStores: number | null;
+  quote: string | null;
+  quoteBy: string | null;
+} = {
+  founderName: null,
+  founderPhoto: null,
+  town: null,
+  phone: null,
+  hours: null,
+  helloEmail: null,
+  priceFrom: null,
+  monthToMonth: null,
+  trialDays: null,
+  liveStores: null,
+  quote: null,
+  quoteBy: null
+};
+
+/** The address a visitor writes to. */
+export const CONTACT_EMAIL = CONTACT.helloEmail ?? SITE.email;
+
+/** A `tel:` link for the phone line, or null when there is none. */
+export function telHref(phone: string | null = CONTACT.phone) {
+  return phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : null;
+}
 
 /** Opens the visitor's mail client with the subject pre-filled. */
 export function contactMailto(options?: { subject?: string; body?: string }) {
   const params = new URLSearchParams();
   params.set("subject", options?.subject ?? "StoreDesk enquiry");
   if (options?.body) params.set("body", options.body);
-  return `mailto:${SITE.email}?${params.toString()}`;
+  return `mailto:${CONTACT_EMAIL}?${params.toString()}`;
 }
 
-/** StoreDesk Mobile on Google Play. The phone app is listed, so Play is how a store installs it. */
+/** StoreDesk Lottery is coming soon (owner, 2026-11-27): every Lottery button asks to be told. */
+export const LOTTERY_SOON = { label: "Tell me when it's ready", href: contactMailto({ subject: "StoreDesk Lottery: tell me when it's ready" }) } as const;
+
+/** StoreDesk Mobile on Google Play and the App Store: the two ways a store installs the phone app. */
 export const PLAY_STORE_ID = "com.storedesk";
 export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${PLAY_STORE_ID}`;
+export const APP_STORE_ID = "6835249805";
+export const APP_STORE = `https://apps.apple.com/us/app/storedesk-mobile/id${APP_STORE_ID}`;
 
 /**
- * The header. Four places an owner choosing software actually goes: what it does, the lottery app
- * (a separate buying decision), how setup goes, and who we are. Contact is the header's one button,
- * because a licence is granted by us, not bought online; Download and the guide sit beside it as
- * plain links for stores that already run StoreDesk.
+ * The header (docs/design/site-redesign-2026-11.md, "Header"): three places an owner choosing
+ * software goes. Guide (the user guide, a blue link) and the one emerald button, Get StoreDesk,
+ * sit on the right. Get StoreDesk is the install button: it opens Set up StoreDesk (/download).
+ * Contact is one step away, on About us and in the footer (ASK_US).
  */
 export const NAV = [
-  { href: "/product", label: "Product" },
+  { href: "/product", label: "Backoffice" },
   { href: "/product/lottery", label: "Lottery" },
-  { href: "/how-it-works", label: "How it works" },
-  { href: "/about", label: "About" }
+  { href: "/about", label: "About us" }
 ] as const;
 
-/** The product section: the overview, then one page per app. Also the footer's first column. */
-export const PRODUCT_NAV = [
-  { href: "/product", label: "Overview", line: "All four apps, the register and the internet" },
-  { href: "/product/desktop", label: "StoreDesk Desktop", line: "The back office on your Windows PC" },
-  { href: "/product/mobile", label: "StoreDesk Mobile", line: "Prices, sales and scanning on Android. iPhone coming soon" },
-  { href: "/product/service", label: "StoreDesk Service", line: "Runs on the store PC and talks to the register" },
-  { href: "/product/lottery", label: "StoreDesk Lottery", line: "The ticket rack and the shift close" }
+/** The page-level download button (heroes and closing bands): it opens Set up StoreDesk. */
+export const GET_STOREDESK = { href: "/download", label: "Download" } as const;
+
+/** Talking to us: a licence is granted by us, not bought online. On About us and in the footer. */
+export const ASK_US = { href: "/about#contact", label: "Ask us" } as const;
+
+/**
+ * The customer portal, where an owner signs in to their stores and licences. Set
+ * NEXT_PUBLIC_PORTAL_URL to override; otherwise portal.storedesk.net in production and the local
+ * portal host in development.
+ */
+export function portalUrl(env: { NEXT_PUBLIC_PORTAL_URL?: string; NODE_ENV?: string } = process.env) {
+  return env.NEXT_PUBLIC_PORTAL_URL || (env.NODE_ENV === "production" ? "https://portal.storedesk.net" : "http://portal.localhost:3000");
+}
+export const PORTAL_URL = portalUrl();
+
+/** Where a store applies for a licence: make an account in the portal, add the store, apply. */
+export const LICENCE_URL = `${PORTAL_URL}/sign-up`;
+
+/** Setup and downloads, for stores that run StoreDesk already. */
+export const DOWNLOAD = { href: "/download", label: "Download" } as const;
+
+/** The public pages, in the order a visitor meets them. The 404 page and the footer list them. */
+export const SITE_PAGES = [
+  { href: "/product", label: "Backoffice", line: "Prices, costs, sales and fuel, on the office PC and your phone" },
+  { href: "/product/lottery", label: "Lottery", line: "The ticket rack and the shift close, by scanner" },
+  { href: "/about", label: "About us", line: "Who we are, and how to reach us" },
+  { href: "/download", label: "Set up StoreDesk", line: "Download, install and connect the register" }
 ] as const;
 
 /**
@@ -156,5 +223,13 @@ export const DOCS = {
   updates: `${DOCS_BASE}/t/service.install`,
   releaseNotes: `${DOCS_BASE}/t/release.latest`,
   glossary: `${DOCS_BASE}/t/ref.glossary`,
+  /** Register Changes: how a price change reaches the register. */
+  registerChanges: `${DOCS_BASE}/t/page.registerChanges`,
+  /** Settings › Register writes: off until a role is allowed. */
+  registerWrites: `${DOCS_BASE}/t/settings.registerWrites`,
+  /** Remote access on the store PC, which the phones need. */
+  remoteAccess: `${DOCS_BASE}/t/service.remoteAccess`,
+  /** Setting up StoreDesk Lottery on the counter PC. */
+  lotterySetup: `${DOCS_BASE}/t/flow.lotterySetup`,
   errors: `${DOCS_BASE}/t/site.errors`
 } as const;

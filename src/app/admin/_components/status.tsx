@@ -11,6 +11,7 @@ import type {
   StoreTunnel
 } from "../_lib/api";
 import { daysUntil, formatDate, relativeTime } from "../_lib/format";
+import { phoneLinkState } from "../_lib/display";
 import { Chip, type Tone } from "./ui";
 
 /** A PC counts as online when it checked in within this window. */
@@ -26,7 +27,7 @@ const LICENSE_STATUS: Record<LicenseStatus, { label: string; tone: Tone }> = {
 };
 
 export function LicenseStatusChip({ status }: { status: LicenseStatus | null | undefined }) {
-  if (!status) return <Chip tone="gray">No license</Chip>;
+  if (!status) return <Chip tone="gray">No licence</Chip>;
   const s = LICENSE_STATUS[status] ?? { label: status, tone: "gray" as Tone };
   return (
     <Chip tone={s.tone} dot>
@@ -36,8 +37,8 @@ export function LicenseStatusChip({ status }: { status: LicenseStatus | null | u
 }
 
 /**
- * How a store is licensed, in one chip: "Licensed" or "Unlicensed", plus the status when
- * the license is not in force. The number and end date are in the tooltip.
+ * How a store is licensed, in one chip: "Licensed", "Ending within 30 days" or "No licence", plus
+ * the status when the licence is not in force. The number and end date are in the tooltip.
  *
  * An `organization`-scoped row is an old master license (D-22). It covers no store, so it can only
  * turn up here on historical data, and it says so rather than looking like cover.
@@ -45,24 +46,25 @@ export function LicenseStatusChip({ status }: { status: LicenseStatus | null | u
 export function StoreLicenseChip({ license }: { license: StoreLicenseSummary | null | undefined }) {
   if (!license) {
     return (
-      <Chip tone="red" dot title="The PC can't activate and sign-in is refused">
-        Unlicensed
+      <Chip tone="red" dot title="The store PC can't be set up and nobody can sign in">
+        No licence
       </Chip>
     );
   }
   const inForce = license.status === "active" || license.status === "trialing";
   const days = daysUntil(license.entitlementExpiresAt);
   const superseded = license.scope === "organization";
-  const parts = [superseded ? "Superseded license" : "Licensed"];
+  const ending = inForce && !superseded && days !== null && days <= 30;
+  const parts = [superseded ? "Old licence" : ending ? "Ending within 30 days" : "Licensed"];
   if (!inForce) parts.push((LICENSE_STATUS[license.status]?.label ?? license.status).toLowerCase());
-  const tone: Tone = !inForce || superseded ? "red" : days !== null && days <= 30 ? "amber" : "green";
+  const tone: Tone = !inForce || superseded ? "red" : ending ? "amber" : "green";
   return (
     <Chip
       tone={tone}
       dot
       title={
         superseded
-          ? `${license.licenseNumber} covers no store: a license covers one store now`
+          ? `${license.licenseNumber} covers no store: a licence covers one store now`
           : `${license.licenseNumber} · ends ${formatDate(license.entitlementExpiresAt)}`
       }
     >
@@ -98,11 +100,11 @@ export function pcState(installation: StoreInstallationSummary | null | undefine
 }
 
 const PC: Record<PcState, { label: string; tone: Tone }> = {
-  none: { label: "No PC yet", tone: "gray" },
-  awaiting: { label: "Awaiting activation", tone: "amber" },
-  online: { label: "Active · online", tone: "green" },
-  offline: { label: "Active · offline", tone: "red" },
-  degraded: { label: "Degraded", tone: "amber" },
+  none: { label: "Not set up", tone: "gray" },
+  awaiting: { label: "Not activated yet", tone: "amber" },
+  online: { label: "Online", tone: "green" },
+  offline: { label: "Offline", tone: "red" },
+  degraded: { label: "Having trouble", tone: "amber" },
   suspended: { label: "Suspended", tone: "amber" },
   updating: { label: "Updating", tone: "blue" }
 };
@@ -128,41 +130,49 @@ export function sinceTime(iso: string | null | undefined): string {
     : `${date.toLocaleDateString([], { month: "short", day: "numeric" })} ${time}`;
 }
 
-/** Whether phones can reach the store now: "Tunnel healthy" / "Tunnel down since 20:14"; nothing when unknown. */
-export function RemoteChip({ remote }: { remote: RemoteStatus | null | undefined }) {
-  if (!remote || remote.status === "unknown") return null;
-  if (remote.status === "online") {
-    return (
-      <Chip tone="green" dot title={remote.since ? `Since ${sinceTime(remote.since)}` : undefined}>
-        Tunnel healthy
-      </Chip>
-    );
+export const TUNNEL_NOT_CONFIGURED_LABEL = "Not set up here";
+
+/**
+ * The phone link as one chip: its setup, and once set up whether phones reach the store now
+ * (`remote`, from the setup read). Never two chips that disagree.
+ */
+export function PhoneLinkChip({ tunnel, remote }: { tunnel: StoreTunnel | null | undefined; remote?: RemoteStatus | null }) {
+  const { kind, since } = phoneLinkState(tunnel, remote);
+  switch (kind) {
+    case "not_here":
+      return (
+        <Chip tone="gray" title="Phone links aren't set up in this environment">
+          {TUNNEL_NOT_CONFIGURED_LABEL}
+        </Chip>
+      );
+    case "none":
+      return <Chip tone="gray">No phone link</Chip>;
+    case "reset":
+      return (
+        <Chip tone="amber" dot title={tunnel?.message ?? undefined}>
+          Reset phone link
+        </Chip>
+      );
+    case "failing":
+      return <Chip tone="red" dot>Phone link failing</Chip>;
+    case "working":
+      return (
+        <Chip tone="green" dot title={since ? `Since ${sinceTime(since)}` : undefined}>
+          Phone link working
+        </Chip>
+      );
+    case "down":
+      return (
+        <Chip tone="red" dot title="Phones can't reach this store">
+          {since ? `Phone link down since ${sinceTime(since)}` : "Phone link down"}
+        </Chip>
+      );
+    default:
+      return <Chip tone="green" dot>Phone link ready</Chip>;
   }
-  return (
-    <Chip tone="red" dot title="Phones can't reach this store">
-      {remote.since ? `Tunnel down since ${sinceTime(remote.since)}` : "Tunnel down"}
-    </Chip>
-  );
 }
 
-export const TUNNEL_NOT_CONFIGURED_LABEL = "Remote access isn't set up in this environment";
-
+/** The phone link's setup alone, for lists that have no live state. */
 export function TunnelChip({ tunnel }: { tunnel: StoreTunnel | null | undefined }) {
-  if (!tunnel || tunnel.status === "missing") return <Chip tone="gray">No tunnel</Chip>;
-  if (tunnel.rotationRequired) {
-    return (
-      <Chip tone="amber" dot title={tunnel.message ?? undefined}>
-        Rotate tunnel
-      </Chip>
-    );
-  }
-  if (tunnel.status === "failed") return <Chip tone="red" dot>Tunnel failed</Chip>;
-  if (tunnel.status === "not_configured") {
-    return (
-      <Chip tone="gray" title={tunnel.message ?? undefined}>
-        {TUNNEL_NOT_CONFIGURED_LABEL}
-      </Chip>
-    );
-  }
-  return <Chip tone="green" dot>Tunnel ready</Chip>;
+  return <PhoneLinkChip tunnel={tunnel} />;
 }

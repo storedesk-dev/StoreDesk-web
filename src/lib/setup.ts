@@ -28,12 +28,13 @@ import type { InternalAdminActor } from "@/lib/admin-auth";
 
 type Doc = Record<string, unknown>;
 
-const PENDING = ["not_installed", "installed", "awaiting_activation"];
+export const PENDING = ["not_installed", "installed", "awaiting_activation"];
 const LIVE = ["active", "degraded", "updating", "rollback", "suspended"];
 
 type Blocked = { status: number; code: string; message: string };
 
-async function loadContext(storeId: string) {
+/** The store, its organization, covering licence and StoreDesk PCs; shared with lib/portal.ts. */
+export async function loadContext(storeId: string) {
   const store = await requireStore(storeId);
   const organizationId = String(store.organizationId);
   const org = await requireOrganization(organizationId);
@@ -49,7 +50,8 @@ async function loadContext(storeId: string) {
   return { org, store, license: coverage.license, installations };
 }
 
-function whyBlocked(ctx: Awaited<ReturnType<typeof loadContext>>): Blocked | null {
+/** Why no setup key can be issued for the store now, or null; shared with lib/portal.ts. */
+export function whyBlocked(ctx: Awaited<ReturnType<typeof loadContext>>): Blocked | null {
   // Only the store's own status blocks it (D-22).
   if (ctx.store.status !== "active") {
     return { status: 409, code: "STORE_SUSPENDED", message: `The store is ${String(ctx.store.status)}; reactivate it first.` };

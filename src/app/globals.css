@@ -1,19 +1,41 @@
 @import "tailwindcss";
 
 /*
- * StoreDesk public site: tokens.
+ * StoreDesk public site: tokens (brand-kit/README.md).
  *
- * Direction: the brand's own blue-to-green. Pages sit on a pale blue-to-mint wash, headers on a
- * faint grid, and the brand gradient carries the wordmark, one key phrase per headline, the main
- * button and the active nav chip. Real app screens sit in phone and window frames with soft brand
- * glows and small floating cards that say what each screen is for. Violet is never used.
+ * Direction: calm, with colour where it earns it. Sections alternate white, the #F4F6F8 wash, an
+ * emerald-tint band and one deep navy band; real app screens sit on a tinted "stage" panel. One 1px
+ * border colour, ink text. Frosted glass (owner, 2026-11-27) only where colour or pattern sits
+ * behind it: the header over the hero, chips on the stage, cards on tinted bands, the phone menu. Both of the mark's colours, each with a job (brand-kit/README.md, owner 2026-11-27):
+ * emerald acts, navigates and counts money (buttons, the current page, icons, totals); blue informs
+ * (links, filters, info, charts). No glows. The stage's dot grid is a texture at low opacity; the
+ * navigation carries no gradient.
  */
 :root {
-  --ink: #122033;
+  /*
+   * Mesh gradients (owner, 2026-11-27): emerald into teal into blue, with small amber and violet
+   * glows at low opacity. Light for the hero and the colour bands, deep for the navy band. Text on
+   * them is ink (light) or white (deep), both well above 4.5:1. Totals and money stay solid colour.
+   */
+  --sd-mesh-light:
+    radial-gradient(60% 70% at 0% 0%, rgba(16, 185, 129, 0.24), transparent 60%),
+    radial-gradient(35% 40% at 70% 75%, rgba(245, 158, 11, 0.14), transparent 70%),
+    radial-gradient(50% 60% at 55% 40%, rgba(20, 184, 166, 0.12), transparent 65%),
+    radial-gradient(60% 70% at 100% 20%, rgba(26, 99, 244, 0.16), transparent 60%),
+    radial-gradient(30% 35% at 85% 95%, rgba(245, 158, 11, 0.12), transparent 70%),
+    radial-gradient(28% 30% at 20% 100%, rgba(124, 92, 252, 0.1), transparent 70%),
+    #f6fbf9;
+  --sd-mesh-deep:
+    radial-gradient(55% 70% at 0% 0%, rgba(16, 185, 129, 0.28), transparent 60%),
+    radial-gradient(50% 60% at 60% 50%, rgba(20, 184, 166, 0.14), transparent 65%),
+    radial-gradient(60% 70% at 100% 10%, rgba(26, 99, 244, 0.3), transparent 60%),
+    radial-gradient(25% 30% at 90% 100%, rgba(124, 92, 252, 0.18), transparent 70%),
+    #0b1424;
+  --ink: #17202a;
   --muted: #475569;
-  --wash: #f3f7ff;
+  --wash: #f4f6f8;
   --surface: #ffffff;
-  --line: #dbe3ef;
+  --line: #e1e6ec;
   --line-strong: #c3cedd;
   --blue: #1a63f4;
   --blue-ink: #0e43d8;
@@ -21,6 +43,10 @@
   --green: #00a87b;
   --green-ink: #006b4b;
   --green-tint: #e3f6ef;
+  /* Emerald: the UI primary. White on #047857 is 5.5:1. */
+  --emerald: #047857;
+  --emerald-ink: #065f46;
+  --emerald-tint: #e3f3ec;
   --amber-ink: #8a4b06;
   --red-ink: #b42318;
   --stage: #0b1424;
@@ -30,24 +56,38 @@
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 20px;
-  --shadow-shot: 0 1px 2px rgba(18, 32, 51, 0.08), 0 18px 40px -18px rgba(18, 32, 51, 0.45);
-  --grad: linear-gradient(90deg, #1a63f4 0%, #0f86c4 50%, #00a87b 100%);
-  --grad-btn: linear-gradient(90deg, #1a63f4 0%, #00875f 100%);
-  --page-tint: linear-gradient(160deg, #e8f0ff 0%, #f4f7fb 38%, #e6f8f1 100%);
-  --shadow-brand: 0 10px 30px -12px rgba(26, 99, 244, 0.45);
-  --shadow-card: 0 1px 2px rgba(18, 32, 51, 0.05), 0 12px 32px -18px rgba(18, 32, 51, 0.28);
+  /* One neutral shadow scale: a hairline lift and a screenshot drop. Never coloured. */
+  --shadow-card: 0 1px 2px rgba(23, 32, 42, 0.05);
+  --shadow-raised: 0 1px 2px rgba(23, 32, 42, 0.06), 0 4px 12px rgba(23, 32, 42, 0.08);
+  --shadow-shot: 0 1px 2px rgba(23, 32, 42, 0.08), 0 24px 48px -20px rgba(23, 32, 42, 0.45);
+  --shadow-lift: 0 2px 4px rgba(23, 32, 42, 0.06), 0 16px 32px -12px rgba(23, 32, 42, 0.18);
+  --header-h: 78px;
+  /*
+   * Accents, used sparingly: icon tiles, chips on the floating cards and the soft blobs behind the
+   * screens. Never body text. Emerald and blue stay the primaries for nav, buttons, links and money.
+   * Each ink on its tint is above 4.5:1.
+   */
+  --amber: #f59e0b;
+  --amber-ink-2: #92400e;
+  --amber-tint: #fef3c7;
+  --coral: #f97066;
+  --coral-ink: #b42318;
+  --coral-tint: #fee4e2;
+  --violet: #7c5cfc;
+  --violet-ink: #5b3fd6;
+  --violet-tint: #ede9fe;
 
   /* Older names still read by the account pages (enroll, verify, reset-password, 404). */
   --sd-blue: var(--blue);
   --sd-blue-shadow: var(--blue-ink);
   --sd-green: var(--green);
-  --background: var(--wash);
+  --background: var(--surface);
   --foreground: var(--ink);
   --border: var(--line);
 }
 
 @theme inline {
-  --color-background: var(--wash);
+  --color-background: var(--surface);
   --color-foreground: var(--ink);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
@@ -55,12 +95,12 @@
 }
 
 body {
-  background: var(--page-tint);
-  background-attachment: fixed;
+  background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans), "Segoe UI", system-ui, sans-serif;
   font-size: 17px;
   line-height: 1.6;
+  font-variant-numeric: proportional-nums;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -69,9 +109,9 @@ h2,
 h3,
 h4 {
   font-family: var(--font-sans), "Segoe UI", system-ui, sans-serif;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
   color: inherit;
 }
 
@@ -79,24 +119,41 @@ p {
   text-wrap: pretty;
 }
 
-/* Type scale: 14 / 17 / 20 / 24 / 36 / 56. */
+.sd-site {
+  line-height: 1.6;
+}
+/* Money and counts: tabular figures in both faces. */
+.sd-num,
+.sd-money {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Type scale: 14 / 17 / 20 / 24 / 36 / 56. The h1 is 34px at 375 and 56px from about 1100px. */
 .sd-h1 {
-  font-size: clamp(2.2rem, 4.6vw, 3.5rem);
-  line-height: 1.04;
-  letter-spacing: -0.035em;
-  font-weight: 800;
+  font-size: clamp(2.125rem, 1.4rem + 3.1vw, 3.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-weight: 700;
+  text-wrap: balance;
 }
 .sd-h2 {
-  font-size: clamp(1.65rem, 2.8vw, 2.25rem);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  font-size: clamp(1.5rem, 1.1rem + 1.9vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+/* Money in the copy: emerald, tabular. */
+.sd-money {
+  color: var(--emerald-ink);
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 .sd-h3 {
   font-size: 1.25rem;
   line-height: 1.25;
-  letter-spacing: -0.015em;
-  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-weight: 700;
 }
 .sd-lede {
   font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
@@ -121,28 +178,64 @@ p {
 }
 
 /* Links in running text. */
+/*
+ * Links in running text: a small blue-tint chip, no underline (owner, 2026-11-27). Blue ink on the
+ * tint is above 7:1, and the chip shape marks it as a link without colour alone. The chip wraps
+ * cleanly across lines (box-decoration-break). Legal pages keep plain underlined links of their own.
+ */
 .sd-link {
   color: var(--blue-ink);
   font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-  text-decoration-color: rgba(14, 67, 216, 0.35);
+  text-decoration: none;
+  background: var(--blue-tint);
+  border-radius: 6px;
+  padding: 0.05em 0.4em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 0.15s ease;
 }
 .sd-link:hover {
-  text-decoration-color: currentColor;
+  background: #d6e4ff;
 }
 
 /*
  * Accessibility baseline for the public pages (WCAG 2.2 AA).
  *
- * - The sticky header is 64px; anchors and focused elements stop below it (2.4.11).
+ * - The sticky header is 64px on phones and 72px from lg; anchors and focused elements stop below
+ *   it (2.4.11): scroll-padding on html and scroll-margin on every [id].
  * - One visible focus ring everywhere, 3:1 against the light pages, the navy stage and the footer.
  * - Headings balance their lines; long words wrap instead of pushing the page sideways at 320px.
  * - Reduced motion turns CSS transitions and animations off.
  */
 html {
-  scroll-padding-top: 5rem;
+  scroll-padding-top: calc(var(--header-h) + 16px);
+}
+/*
+ * The header is a floating bar with 12px above it: 12 + 66 (64 + its border) = 78px on every width
+ * (on a phone the page links live in the menu). On scroll the pill cross-fades into a full-width bar
+ * inside this fixed shell, so the page never moves.
+ */
+@media (max-width: 767.98px) {
+  :root {
+    --header-h: 78px;
+  }
+}
+@media (min-width: 768px) {
+  :root {
+    --header-h: 78px;
+  }
+}
+[id] {
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+/* Nothing on a public page pushes it sideways. */
+body {
+  overflow-x: clip;
+}
+/* The menu sheet locks the page behind it. */
+html.sd-lock,
+html.sd-lock body {
+  overflow: hidden;
 }
 
 :where(h1, h2, h3) {
@@ -156,14 +249,20 @@ html {
   border-radius: 6px;
 }
 
-:where(footer, .sd-stage) :where(a, button, [tabindex]):focus-visible {
+:where(footer, .sd-stage, .sd-band-navy, .sd-footer) :where(a, button, [tabindex]):focus-visible {
   outline-color: #7aa5ff;
 }
+/* On the solid emerald panel a blue ring would not show: white instead. */
+.sd-on-emerald :where(a, button, [tabindex]):focus-visible {
+  outline-color: #fff;
+}
 
+/* Off-screen until a keyboard user tabs to it. Fixed to the viewport, so the header's height or its
+   scroll animation can never pull it into view (it showed while scrolling before, 2026-11-27). */
 .sd-skip-link {
-  position: absolute;
+  position: fixed;
   left: 12px;
-  top: -64px;
+  top: 10px;
   z-index: 100;
   border-radius: var(--radius-sm);
   background: var(--ink);
@@ -171,11 +270,16 @@ html {
   padding: 10px 18px;
   font-size: 15px;
   font-weight: 700;
-  transition: top 0.15s ease;
+  transform: translateY(-200%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.15s ease, opacity 0.15s ease;
 }
 .sd-skip-link:focus,
 .sd-skip-link:focus-visible {
-  top: 10px;
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -205,72 +309,561 @@ html {
 .sd-toast {
   animation: sd-toast-in 0.2s ease-out;
 }
-
 /* ---------------------------------------------------------------------------------------------
- * Brand layer: gradients, the grid header ground, frames, floating cards and the motion layer.
+ * Brand layer: the wordmark, section grounds, buttons, cards, frames and the load-in.
  * ------------------------------------------------------------------------------------------- */
 
-/* The lockup's blue-to-green, as live text. */
-.sd-wordmark {
-  background-image: linear-gradient(90deg, #2859c0 0%, #368ca5 52%, #46b088 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* The lockup's two colours as live text: STORE in #2361DA, DESK in #27AD83 (brand kit). */
+.sd-wordmark-store {
+  color: #2361da;
+}
+.sd-wordmark-desk {
+  color: #27ad83;
 }
 
-/* One key phrase per headline. */
-.sd-grad {
-  background-image: var(--grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-style: normal;
-}
-
-/* Small upper-case line above a page's h1. */
+/* A short sentence-case line above a section's h2, in emerald (or blue). Never all caps. */
 .sd-eyebrow {
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--blue);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--emerald-ink);
+}
+.sd-eyebrow::before {
+  content: "";
+  height: 2px;
+  width: 1.25rem;
+  border-radius: 2px;
+  background: currentColor;
+}
+.sd-eyebrow-blue {
+  color: var(--blue-ink);
 }
 
-/* Page-header ground: a faint grid that fades out at the edges, with one brand glow. */
-.sd-hero-grid {
+/* Section grounds, for rhythm: white, the soft wash, the emerald tint and one deep navy band. */
+.sd-band-white {
+  background: var(--surface);
+}
+.sd-band-soft {
+  background: var(--wash);
+}
+.sd-band-emerald {
+  background: var(--emerald-tint);
+}
+/* The colour bands with the light mesh: What you get and the download band. */
+.sd-band-mesh {
+  background: var(--sd-mesh-light);
+}
+.sd-band-navy {
+  background: var(--sd-mesh-deep);
+  color: var(--stage-text);
+}
+.sd-band-navy .sd-eyebrow {
+  color: #6ee7b7;
+}
+.sd-band-navy .sd-lede {
+  color: var(--stage-muted);
+}
+.sd-band-navy .sd-link,
+.sd-band-navy .sd-more {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/*
+ * The stage: a large rounded panel in a soft tint that holds the real screens, with a fine dot grid
+ * at low opacity and a soft tint shape behind the phone. Emerald for Backoffice, blue for Lottery.
+ */
+.sd-stage-panel {
   position: relative;
   isolation: isolate;
-  background-color: rgba(251, 252, 253, 0.7);
-  background-image:
-    linear-gradient(to right, rgba(23, 32, 42, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(23, 32, 42, 0.045) 1px, transparent 1px);
-  background-size: 44px 44px;
-  background-position: center top;
+  overflow: hidden;
+  border-radius: 28px;
+  background-color: var(--emerald-tint);
+  padding: 1.25rem;
 }
-.sd-hero-grid::before {
+.sd-stage-panel::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
+  background-image: radial-gradient(rgba(6, 95, 70, 0.22) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+  opacity: 0.55;
+}
+.sd-stage-panel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -12%;
+  bottom: -18%;
+  height: 70%;
+  width: 55%;
+  border-radius: 9999px;
+  background: var(--blue-tint);
+}
+.sd-stage-panel-blue {
+  background-color: var(--blue-tint);
+}
+.sd-stage-panel-blue::before {
+  background-image: radial-gradient(rgba(14, 67, 216, 0.2) 1px, transparent 1.2px);
+}
+.sd-stage-panel-blue::after {
+  background: var(--emerald-tint);
+}
+@media (min-width: 640px) {
+  .sd-stage-panel {
+    padding: 2rem;
+  }
+}
+
+/*
+ * The hero band: the whole first section carries colour. A soft wash from mint (#EEF8F3) into a
+ * light blue tint toward the right, a fine dot texture, and one large soft blue shape behind the
+ * device stage. Two brand colours only, no glow. The stage panel sits on it in a deeper tint, and
+ * a firmer bottom edge marks where the white section starts. Ink and #475569 text on it stay above
+ * 7:1 (AA).
+ */
+.sd-hero-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--sd-mesh-light);
+  border-bottom: 1px solid #cfe3d9;
+}
+.sd-hero-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(6, 95, 70, 0.16) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 35%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 35%, #000 100%);
+}
+.sd-hero-band::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -14rem;
+  top: 50%;
+  height: 46rem;
+  width: 46rem;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: #dfe9ff;
+}
+.sd-hero-band-blue {
+  background: linear-gradient(100deg, #eef3ff 0%, #f4f7ff 46%, #e9f6f0 100%);
+  border-bottom-color: #d3defa;
+}
+.sd-hero-band-blue::before {
+  background-image: radial-gradient(rgba(14, 67, 216, 0.14) 1px, transparent 1.2px);
+}
+.sd-hero-band-blue::after {
+  background: #dcf1e7;
+}
+.sd-hero-band .sd-stage-panel {
+  background-color: #d3ece0;
+}
+.sd-hero-band .sd-stage-panel-blue {
+  background-color: #d9e5ff;
+}
+.sd-hero-band .sd-stage-panel::after {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/*
+ * Glass: white at 60% with a 1px white border, a 16px blur and a soft neutral shadow. Only over a
+ * coloured or patterned ground (on plain white it reads as nothing). Text on it is ink, so contrast
+ * stays AA over the tints. Solid white where backdrop-filter is missing or the visitor asks for
+ * less transparency.
+ */
+/* Glass: on colour it frosts; on white its hairline (#E5E7EB at 80%) and shadow keep its edge (never white on white). */
+.sd-glass {
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(229, 231, 235, 0.8);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 1px 2px rgba(23, 32, 42, 0.05), 0 12px 32px -16px rgba(23, 32, 42, 0.22);
+}
+/* The header pill: real glass at 60% (86% in the sheet); the full-width bar it becomes on scroll is solid white. */
+.sd-glass-bar {
+  background: rgba(255, 255, 255, 0.6);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+.sd-glass-sheet {
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sd-glass,
+  .sd-glass-bar,
+  .sd-glass-sheet {
+    background: #fff;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sd-glass,
+  .sd-glass-bar,
+  .sd-glass-sheet {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* A band with the dot texture, for glass cards to sit on: the wash or the emerald tint. */
+.sd-band-pattern {
+  position: relative;
+  isolation: isolate;
+}
+.sd-band-pattern::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(6, 95, 70, 0.14) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+/*
+ * A floating UI card over a screenshot: an illustration of a real feature, drawn in HTML from the
+ * app's own labels. White, soft shadow, a small chip.
+ */
+.sd-float-card {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.75);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  padding: 0.75rem 0.9rem;
+  box-shadow: 0 1px 2px rgba(23, 32, 42, 0.06), 0 14px 30px -12px rgba(23, 32, 42, 0.28);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sd-float-card {
+    background: #fff;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sd-float-card {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* A soft coloured blob behind a screen: one accent tint, blurred edge, no glow. */
+.sd-blob {
+  position: absolute;
+  z-index: -1;
+  border-radius: 9999px;
+  filter: blur(28px);
+  opacity: 0.85;
   pointer-events: none;
+}
+
+/*
+ * The deep hero (Home, Backoffice, Lottery): our brand gradient at full strength, emerald into
+ * teal into blue, a soft amber glow and the dot texture, with white text. It slides up under the
+ * sticky header, so the frosted header blurs real colour. Inside it the colour tokens flip to light
+ * values; white cards inside (badges, floating cards) set them back.
+ * White on the darkest stop is 9:1, on the blue end 5:1; #D7EFE7 (muted) stays above 4.5:1.
+ */
+.sd-hero-deep {
+  --ink: #ffffff;
+  --muted: #d7efe7;
+  --blue-ink: #ffffff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: calc(-1 * var(--header-h));
+  padding-top: var(--header-h);
+  color: #fff;
   background:
-    radial-gradient(700px 420px at 82% 30%, rgba(26, 99, 244, 0.14), transparent 70%),
-    radial-gradient(560px 360px at 95% 85%, rgba(0, 168, 123, 0.12), transparent 70%),
-    radial-gradient(ellipse 90% 70% at 50% 0%, transparent 30%, rgba(251, 252, 253, 0.9) 92%);
+    radial-gradient(38% 55% at 78% 92%, rgba(245, 158, 11, 0.28), transparent 70%),
+    radial-gradient(45% 60% at 100% 0%, rgba(59, 130, 246, 0.45), transparent 70%),
+    linear-gradient(118deg, #053d2f 0%, #047857 34%, #0f766e 58%, #1a63f4 100%);
+}
+.sd-hero-deep::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+/* On the deep hero the primary button is white with emerald text, the secondary is light glass. */
+.sd-hero-deep .sd-btn {
+  background: #fff;
+  color: var(--emerald-ink);
+  min-height: 52px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+.sd-hero-deep .sd-btn:hover {
+  background: #ecfdf5;
+}
+.sd-hero-deep .sd-btn-ghost {
+  min-height: 52px;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+.sd-hero-deep .sd-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.sd-hero-deep .sd-link,
+.sd-hero-deep .sd-more {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
+.sd-hero-deep .sd-link:hover,
+.sd-hero-deep .sd-more:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+.sd-hero-deep :where(a, button):focus-visible {
+  outline-color: #fff;
+}
+/* The frosted stage over the deep gradient: light glass, so the blur shows. */
+.sd-glass-deep {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 24px 60px -24px rgba(2, 20, 30, 0.55);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sd-glass-deep {
+    background: rgba(5, 61, 47, 0.55);
+  }
+}
+/* White things inside the deep hero keep dark text. */
+.sd-float-card,
+.sd-ink-reset {
+  --ink: #17202a;
+  --muted: #475569;
+  --blue-ink: #0e43d8;
+  color: var(--ink);
 }
 
-/* Section grounds. */
-.sd-band-blue {
-  background: linear-gradient(180deg, rgba(26, 99, 244, 0.08) 0%, rgba(255, 255, 255, 0.85) 60%, #fff 100%);
+
+/*
+ * The soft hero (About): the same band as the deep hero, but a white-cream glow covers the centre
+ * where the text sits (ink on it is above 12:1); the brand colour shows only at the edges.
+ */
+.sd-hero-soft {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: calc(-1 * var(--header-h));
+  padding-top: var(--header-h);
+  background:
+    radial-gradient(62% 72% at 50% 55%, #fffdf8 0%, rgba(255, 253, 248, 0.96) 42%, rgba(255, 253, 248, 0) 78%),
+    radial-gradient(30% 40% at 85% 95%, rgba(245, 158, 11, 0.3), transparent 70%),
+    linear-gradient(118deg, #053d2f 0%, #047857 30%, #0f766e 60%, #1a63f4 100%);
 }
-.sd-band-green {
-  background: linear-gradient(180deg, rgba(0, 168, 123, 0.09) 0%, rgba(255, 255, 255, 0.88) 60%, #fff 100%);
-}
-.sd-band-mix {
-  background: linear-gradient(135deg, rgba(26, 99, 244, 0.12), rgba(0, 168, 123, 0.1));
+.sd-hero-soft::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(23, 32, 42, 0.08) 1px, transparent 1.2px);
+  background-size: 22px 22px;
 }
 
-/* Buttons: the gradient pill, and the white pill beside it. Both step on hover, press on click. */
+/*
+ * The page background (owner, 2026-11-27): one continuous, softly blending gradient behind every
+ * section of a public page: very light emerald, mint, white and blue blobs at 8–18% on the
+ * off-white base, varying down the page, with the fine dot texture. Sections are transparent over
+ * it, with no seams; cards and panels are glass on top. No animation. Gradients are not
+ * transparency, so they stay under "Reduce transparency"; only the frosted glass falls back.
+ */
+.sd-site {
+  background:
+    radial-gradient(rgba(23, 32, 42, 0.05) 1px, transparent 1.2px) 0 0 / 22px 22px,
+    radial-gradient(1500px 1100px at 0% 0%, rgba(26, 99, 244, 0.18), transparent 72%),
+    radial-gradient(1300px 1000px at 100% 28%, rgba(14, 159, 142, 0.14), transparent 72%),
+    radial-gradient(1500px 1200px at 0% 58%, rgba(26, 99, 244, 0.14), transparent 72%),
+    radial-gradient(1400px 1100px at 100% 82%, rgba(14, 159, 142, 0.14), transparent 72%),
+    radial-gradient(1500px 1200px at 30% 100%, rgba(26, 99, 244, 0.12), transparent 72%),
+    #f7faf9;
+}
+/* Sections are transparent over the blend, with no hairline seams between them. */
+.sd-site :where(.sd-band-white, .sd-band-soft, .sd-band-emerald, .sd-band-mesh) {
+  background: transparent;
+}
+.sd-site main section.border-b {
+  border-bottom-color: transparent;
+}
+
+/*
+ * The page hero: text on the left, the product on the right. Behind it, emerald on the left and
+ * blue on the right blend softly (no seam) and fade into the page background at its bottom edge.
+ * Ink text on it stays above 7:1. It slides under the floating header.
+ */
+.sd-hero-blend {
+  position: relative;
+  isolation: isolate;
+  margin-top: calc(-1 * var(--header-h));
+  padding-top: var(--header-h);
+}
+/*
+ * The hero: text on the left, the product on the right (SlashHero), on the mesh below.
+ */
+/*
+ * The hero's mesh (owner, 2026-11-27): blue covers about the top-left half (deeper toward the
+ * corner, sky blue toward the middle) and teal-green about the bottom-right half (lighter than the
+ * top, mint toward the middle), meeting in a soft light band. The words sit on a glass panel, so
+ * they stay AA wherever the colour is. A gentle grain (a tiny inline noise
+ * texture) and the dot texture on top. Fades into the page at the bottom edge.
+ */
+.sd-hero-blend::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -6;
+  background-color: #eef4f8;
+  background-image:
+    radial-gradient(90% 120% at 0% 0%, #1747c8 0%, #1f5be6 18%, rgba(59, 123, 246, 0.85) 34%, rgba(120, 165, 250, 0.6) 50%, rgba(190, 213, 255, 0.4) 64%, transparent 80%),
+    radial-gradient(90% 120% at 100% 100%, #1d9a86 0%, rgba(14, 159, 142, 0.8) 20%, rgba(70, 190, 170, 0.6) 36%, rgba(150, 222, 206, 0.45) 52%, rgba(205, 241, 232, 0.3) 66%, transparent 82%),
+    radial-gradient(28% 38% at 50% 50%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 70%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+}
+/* The fine dot texture over the mesh, under the content. */
+.sd-hero-blend::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -5;
+  pointer-events: none;
+  /* A gentle grain (an inline noise tile) and the fine dots. */
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%27160%27%20height=%27160%27%3E%3Cfilter%20id=%27n%27%3E%3CfeTurbulence%20type=%27fractalNoise%27%20baseFrequency=%270.85%27%20numOctaves=%272%27%20stitchTiles=%27stitch%27/%3E%3CfeColorMatrix%20type=%27saturate%27%20values=%270%27/%3E%3C/filter%3E%3Crect%20width=%27160%27%20height=%27160%27%20filter=%27url%28%23n%29%27%20opacity=%270.08%27/%3E%3C/svg%3E"), radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.2px);
+  background-size: 160px 160px, 22px 22px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+}
+
+.sd-glass-panel {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: 0 24px 60px -24px rgba(2, 20, 40, 0.45);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sd-glass-panel {
+    background: #fff;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sd-glass-panel {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The card's screen window: the tint carries a fine dot grid; the screen sits on top. */
+.sd-card-window::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(23, 32, 42, 0.14) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+/*
+ * The footer, the dark version of the mark: deep blue in the top-left, deep green in the bottom-right,
+ * navy between, and a faint dot texture. Text on it is
+ * white or #C9D6E6 (both above 7:1 on the darkest stop).
+ */
+.sd-footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 100% at 0% 0%, rgba(23, 71, 200, 0.55), transparent 72%),
+    radial-gradient(55% 85% at 100% 100%, rgba(14, 159, 142, 0.4), transparent 70%),
+    linear-gradient(to bottom, #2b4560 0%, #0b1424 28%);
+  color: var(--stage-text);
+}
+.sd-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+/* Glass on the dark footer: white at 8% with a light border. Solid where blur is missing. */
+.sd-glass-dark {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sd-glass-dark {
+    background: #13303a;
+  }
+}
+
+/* A desktop window frame for a desktop screenshot: a slim title bar with three dots. */
+.sd-window {
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(23, 32, 42, 0.12);
+  background: var(--surface);
+  box-shadow: var(--shadow-shot);
+}
+.sd-window-bar {
+  display: flex;
+  height: 22px;
+  align-items: center;
+  gap: 5px;
+  border-bottom: 1px solid var(--line);
+  background: #f7f9fb;
+  padding: 0 9px;
+}
+.sd-window-bar > span {
+  height: 7px;
+  width: 7px;
+  border-radius: 9999px;
+  background: #cbd5e1;
+}
+
+/* Small coloured chip: "Coming soon", "New" and the like. */
+.sd-chip {
+  display: inline-flex;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0 0.75rem;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+/* The one gentle hover: a 2px lift and a softer shadow. Off under reduced motion (see above). */
+.sd-lift {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.sd-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-lift:hover {
+    transform: none;
+  }
+}
+
+/* Buttons: solid emerald for the one primary action; a second action is a blue text link. */
 .sd-btn,
 .sd-btn-ghost {
   display: inline-flex;
@@ -282,53 +875,85 @@ html {
   padding: 0 1.5rem;
   font-size: 16px;
   font-weight: 700;
-  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
+/* The primary button: emerald into a slightly deeper teal, with a soft inner highlight. White on both is above 5:1. */
 .sd-btn {
-  background-image: var(--grad-btn);
+  background: linear-gradient(135deg, #047857 0%, #0f766e 100%);
   color: #fff;
-  box-shadow: var(--shadow-brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(4, 120, 87, 0.25);
 }
-.sd-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
-  box-shadow: 0 14px 34px -12px rgba(26, 99, 244, 0.55);
+.sd-btn:hover,
+.sd-btn[aria-current="page"] {
+  background: linear-gradient(135deg, #065f46 0%, #115e59 100%);
 }
+/* The blue button (Download in the header): blue into a deeper blue. White on both is above 5:1. */
+.sd-btn-blue {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  padding: 0 1.1rem;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #1a63f4 0%, #0e43d8 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(14, 67, 216, 0.25);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.sd-btn-blue:hover {
+  background: linear-gradient(135deg, #0e43d8 0%, #0b36b0 100%);
+}
+.sd-btn-blue:active {
+  transform: scale(0.98);
+}
+
+/* The secondary button: frosted glass with a clear emerald border and emerald text, so it reads on the
+   light gradient and on white (owner, 2026-11-27: the white border vanished on the hero). */
 .sd-btn-ghost {
-  border: 1px solid var(--line-strong);
-  background: #fff;
-  color: var(--ink);
-  box-shadow: var(--shadow-card);
+  border: 1.5px solid rgba(4, 120, 87, 0.55);
+  background: rgba(255, 255, 255, 0.85);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  color: var(--emerald-ink);
+  box-shadow: 0 1px 2px rgba(23, 32, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 .sd-btn-ghost:hover {
-  transform: translateY(-1px);
-  border-color: var(--blue);
-  color: var(--blue-ink);
+  background: #fff;
+  border-color: #047857;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sd-btn-ghost {
+    background: #fff;
+    border-color: var(--line-strong);
+  }
 }
 .sd-btn:active,
 .sd-btn-ghost:active {
-  transform: translateY(0) scale(0.98);
+  transform: scale(0.98);
 }
 
-/* Cards: white, soft shadow; a linked card lifts 2px. */
+/* Cards: white, one neutral border, a hairline shadow. A linked card firms its border on hover. */
 .sd-card {
-  border: 1px solid rgba(14, 67, 216, 0.1);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--surface);
   box-shadow: var(--shadow-card);
 }
 a.sd-card,
 .sd-card-link {
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 a.sd-card:hover,
 .sd-card-link:hover {
-  transform: translateY(-2px);
-  border-color: rgba(26, 99, 244, 0.35);
-  box-shadow: 0 18px 40px -20px rgba(26, 99, 244, 0.45);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-raised);
 }
 
-/* Square icon tile with the brand gradient. */
+/* Square icon tile: a flat emerald tint, the icon in emerald ink. */
+/* Square icon tile: a flat blue tint, the icon in blue ink (the site leans blue, like the mark). */
 .sd-icon-tile {
   display: flex;
   height: 3rem;
@@ -336,80 +961,288 @@ a.sd-card:hover,
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
-  background-image: var(--grad-btn);
-  color: #fff;
-  box-shadow: var(--shadow-brand);
+  border-radius: 12px;
+  background: var(--blue-tint);
+  color: var(--blue-ink);
 }
 
-/* A small floating card on a phone or window frame: what the screen is for. */
+/* A blue text link that stands on its own line (the second action beside a button). 44px tall. */
+/* A link that stands on its own (the second action, "See it work", "Full guide"): a blue-tint pill, 44px. */
+.sd-more {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  background: var(--blue-tint);
+  padding: 0 1rem;
+  font-weight: 700;
+  color: var(--blue-ink);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.sd-more:hover {
+  background: #d6e4ff;
+}
+
+/* A light frame for a product screenshot: every shot on the site is the light theme. */
+.sd-shot {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-shot);
+  overflow: hidden;
+}
+
+/* A small card on a phone frame: what the screen is for. */
 .sd-float {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: rgba(255, 255, 255, 0.95);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
   padding: 0.7rem 1rem 0.7rem 0.7rem;
-  box-shadow: 0 18px 40px -16px rgba(18, 32, 51, 0.35);
+  box-shadow: var(--shadow-raised);
 }
 .sd-float-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
 }
 
-/* Soft brand glow behind a frame. */
-.sd-glow {
-  position: relative;
-  isolation: isolate;
+/*
+ * Stacking cards (StackCards.tsx: A pack's life; Get the apps on a phone). Each card's --cover (0 to 1)
+ * is how far the next card has slid over it; the card settles back to about 0.95 and darkens a
+ * little. Each card sticks 8px lower than the one before on a phone, 16px from md. Transform and
+ * opacity only.
+ */
+[data-stack-card] {
+  --sd-stack-step: 8px;
 }
-.sd-glow::before {
-  content: "";
-  position: absolute;
-  inset: 8% -6% -4% -6%;
-  z-index: -1;
-  border-radius: 40px;
-  background: radial-gradient(closest-side, rgba(26, 99, 244, 0.22), rgba(0, 168, 123, 0.12) 60%, transparent);
-  filter: blur(24px);
-}
-
-/* Hero entrance: once, on load. Nothing else animates because the page scrolled. */
-@keyframes sd-enter {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
+@media (min-width: 768px) {
+  [data-stack-card] {
+    --sd-stack-step: 16px;
   }
-  to {
-    opacity: 1;
+}
+.sd-stack-card {
+  transform-origin: top center;
+  transform: scale(calc(1 - var(--cover, 0) * 0.05));
+}
+.sd-stack-shade {
+  opacity: calc(var(--cover, 0) * 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-stack-card {
     transform: none;
   }
-}
-.sd-enter {
-  animation: sd-enter 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.sd-enter-2 {
-  animation: sd-enter 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both;
-}
-.sd-enter-3 {
-  animation: sd-enter 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.24s both;
+  .sd-stack-shade {
+    opacity: 0;
+  }
 }
 
-/* The floating cards drift a few pixels, slowly. Rests under reduced motion. */
-@keyframes sd-bob {
-  0%,
-  100% {
-    transform: translateY(0);
+/* The phone menu: the panel slides down and fades in, the backdrop fades in. None with reduced motion. */
+@keyframes sd-menu-drop {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sd-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sd-menu-drop {
+    animation: sd-menu-drop 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
-  50% {
-    transform: translateY(-6px);
+  .sd-menu-backdrop {
+    animation: sd-fade-in 200ms ease-out both;
   }
 }
-.sd-bob {
-  animation: sd-bob 5s ease-in-out infinite;
+
+/*
+ * Motion (owner, 2026-11-27: the site should feel alive). Transform and opacity only, 150 to 600ms
+ * on cubic-bezier(.2,.8,.2,1), once per element; the ambient drift is the one slow loop. Everything
+ * here sits behind prefers-reduced-motion: no-preference, so with reduced motion the page is still.
+ */
+:root {
+  --sd-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sd-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.sd-bob-slow {
-  animation: sd-bob 6.5s ease-in-out 0.8s infinite;
+@keyframes sd-rise {
+  from { opacity: 0; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes sd-from-left {
+  from { opacity: 0; translate: -28px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes sd-from-right {
+  from { opacity: 0; translate: 28px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes sd-grow {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes sd-pop {
+  0% { opacity: 0; scale: 0.88; }
+  70% { opacity: 1; scale: 1.03; }
+  100% { opacity: 1; scale: 1; }
+}
+@keyframes sd-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes sd-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-1.5%, 1%, 0) scale(1.04); }
+  100% { transform: translate3d(1%, -1%, 0) scale(1.02); }
+}
+@keyframes sd-swap-out {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes sd-swap-in {
+  0%, 80% { opacity: 0; translate: 0 4px; }
+  100% { opacity: 1; translate: 0 0; }
+}
+@keyframes sd-slide-in {
+  from { opacity: 0; translate: 16px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes sd-parallax {
+  from { translate: 0 0; }
+  to { translate: 0 -20px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Reveal on scroll (Reveal.tsx). Hidden only once the script is ready and the block is off screen. */
+  .sd-reveal-ready [data-reveal]:not([data-shown]):not([data-reveal="group"]),
+  .sd-reveal-ready [data-reveal]:not([data-shown]) [data-reveal-item] {
+    opacity: 0;
+  }
+  .sd-reveal-ready [data-reveal][data-shown="yes"] {
+    animation: sd-rise 500ms var(--sd-ease) both;
+  }
+  .sd-reveal-ready [data-reveal="left"][data-shown="yes"] {
+    animation-name: sd-from-left;
+  }
+  .sd-reveal-ready [data-reveal="right"][data-shown="yes"] {
+    animation-name: sd-from-right;
+  }
+  .sd-reveal-ready [data-reveal="scale"][data-shown="yes"] {
+    animation-name: sd-grow;
+  }
+  /* A block whose items stagger: the block itself just appears, the items rise one by one. */
+  .sd-reveal-ready [data-reveal="group"][data-shown="yes"] {
+    animation: none;
+  }
+  .sd-reveal-ready [data-reveal][data-shown="yes"] [data-reveal-item] {
+    animation: sd-rise 500ms var(--sd-ease) both;
+    animation-delay: calc(var(--i, 0) * 70ms + 60ms);
+  }
+  .sd-reveal-ready [data-reveal][data-shown="yes"] [data-reveal-item="pop"] {
+    animation-name: sd-pop;
+  }
+  .sd-reveal-ready [data-reveal][data-shown="yes"] [data-reveal-item="left"] {
+    animation-name: sd-from-left;
+  }
+  .sd-reveal-ready [data-reveal][data-shown="yes"] [data-reveal-item="right"] {
+    animation-name: sd-from-right;
+  }
+  .sd-reveal-ready [data-reveal][data-shown="yes"] [data-reveal-item="scale"] {
+    animation-name: sd-grow;
+  }
+
+  /* The hero on load: the words rise, then the screen slides in from the right, the phone rises, and the floating card pops in last. */
+  .sd-hero-text {
+    animation: sd-rise 420ms var(--sd-ease) both;
+  }
+  .sd-hero-aside {
+    animation: sd-from-right 560ms var(--sd-ease) 120ms both, sd-grow 560ms var(--sd-ease) 120ms both;
+  }
+  .sd-hero-phone {
+    animation: sd-rise 500ms var(--sd-ease) 380ms both;
+  }
+  .sd-hero-card {
+    animation: sd-pop 520ms var(--sd-spring) 700ms both;
+  }
+  /* The floating card's status: Sending… then On the register, and the tick draws. */
+  .sd-status-sending {
+    animation: sd-swap-out 1400ms linear 700ms both;
+  }
+  .sd-status-done {
+    animation: sd-swap-in 1500ms var(--sd-ease) 700ms both;
+  }
+  .sd-status-done svg path,
+  .sd-status-done svg polyline {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: sd-draw 320ms var(--sd-ease) 2100ms forwards;
+  }
+  /* A very slow drift of the hero mesh. */
+  .sd-hero-blend::before {
+    animation: sd-drift 26s ease-in-out infinite alternate;
+  }
+  /* The hero's screen drifts up to 20px against the words as the page scrolls (where scroll timelines exist). */
+  @supports (animation-timeline: scroll()) {
+    .sd-parallax {
+      animation: sd-parallax linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 100vh;
+    }
+  }
+
+  /* The pipeline (About): the connectors draw in, then the After cards fade in. */
+  .sd-reveal-ready [data-reveal]:not([data-shown]) .sd-connector path {
+    stroke-dashoffset: 1;
+  }
+  .sd-reveal-ready [data-reveal][data-shown="yes"] .sd-connector path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: sd-draw 600ms var(--sd-ease) 200ms forwards;
+  }
+
+  /* Micro-interactions: buttons lift 1px and press down; cards lift 2px; badges and chips respond. */
+  .sd-btn,
+  .sd-btn-ghost,
+  .sd-btn-blue {
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.2s var(--sd-ease), box-shadow 0.2s var(--sd-ease);
+  }
+  .sd-btn:hover,
+  .sd-btn-ghost:hover,
+  .sd-btn-blue:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -6px rgba(4, 120, 87, 0.45);
+  }
+  .sd-btn:active,
+  .sd-btn-ghost:active,
+  .sd-btn-blue:active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: none;
+    transition-duration: 0.08s;
+  }
+  .sd-hover-lift {
+    transition: transform 0.25s var(--sd-ease), box-shadow 0.25s var(--sd-ease);
+  }
+  .sd-hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 4px rgba(23, 32, 42, 0.06), 0 20px 40px -18px rgba(23, 32, 42, 0.3);
+  }
+  .sd-badge-hover {
+    transition: transform 0.2s var(--sd-ease), background-color 0.15s ease, box-shadow 0.2s var(--sd-ease);
+  }
+  .sd-badge-hover:hover {
+    transform: translateY(-1px) scale(1.02);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Home's Backoffice carousel (md+): each slide cross-fades in with a 16px slide. */
+  .sd-slide-in {
+    animation: sd-slide-in 360ms var(--sd-ease) both;
+  }
+  /* Contact: the email preview's lines play in when a topic is chosen. */
+  .sd-lines-in > li {
+    animation: sd-rise 320ms var(--sd-ease) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
 }

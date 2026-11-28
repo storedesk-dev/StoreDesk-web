@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { StoreCapability } from "@/config/pages";
-import { Button, Card, Chip, ErrorBanner, Notice, Spinner, Switch, cx } from "../../../_components/ui";
+import { Button, Card, Chip, ErrorBanner, Notice, Spinner, Switch, cx, stickyActions } from "../../../_components/ui";
 import { useStoreSettings, type StoreTabProps } from "./shared";
 
 /**
@@ -180,7 +180,7 @@ export function FeaturesTab({ storeId }: StoreTabProps) {
           </li>
         </SwitchGroup>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+        <div className={cx("flex items-center justify-end gap-2 border-t border-slate-100 pt-3", stickyActions)}>
           {dirty ? <span className="mr-auto text-[13px] font-semibold text-amber-700">Unsaved changes</span> : null}
           <Button variant="ghost" disabled={!dirty || settings.saving} onClick={() => setDraft(saved)}>
             Discard
@@ -198,7 +198,7 @@ function SwitchGroup({ title, children }: { title: string; children: ReactNode }
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="mb-4">
-      <h3 id={headingId} className="text-[12.5px] font-bold uppercase tracking-wide text-slate-500">
+      <h3 id={headingId} className="text-[13px] font-semibold text-slate-600">
         {title}
       </h3>
       <ul className="divide-y divide-slate-100">{children}</ul>
@@ -228,8 +228,8 @@ function AnswerRow({
       aria-checked={value === answer}
       onClick={() => onChange(answer)}
       className={cx(
-        "px-3 py-1 text-[13px] font-semibold first:rounded-l-md last:rounded-r-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A63F4]",
-        value === answer ? "bg-[#1A63F4] text-white" : "bg-white text-slate-700 hover:bg-slate-50"
+        "min-h-11 min-w-14 px-3 py-1 text-[13px] font-semibold lg:min-h-0 lg:min-w-0 first:rounded-l-md last:rounded-r-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue)]",
+        value === answer ? "bg-[var(--blue)] text-white" : "bg-white text-slate-700 hover:bg-slate-50"
       )}
     >
       {text}

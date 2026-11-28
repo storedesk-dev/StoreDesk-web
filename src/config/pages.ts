@@ -359,6 +359,15 @@ export const ALL_PAGES: PageDefinition[] = [
     knownFeatureFlags: {}
   },
   {
+    key: "mobileStoreSettings",
+    label: "Store settings",
+    description: "Change the register login (address, user and password) from the phone's Settings. The password can be typed, never read back. Without it the phone shows the register's status only.",
+    app: "mobile",
+    filePath: "lib/features/settings/register_login_section.dart",
+    defaultEnabled: false,
+    knownFeatureFlags: {}
+  },
+  {
     key: "lottery",
     label: "Rack",
     description: "The rack as it stands: every slot, what is in it, and how far through each pack is.",

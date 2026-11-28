@@ -38,6 +38,8 @@ yarn-error.log*
 atlas.credentials.json
 *.credentials.json
 secrets/
+# npm run dev:demo: the saved local database and its logins
+/.local/
 
 # vercel
 .vercel

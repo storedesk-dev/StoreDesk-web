@@ -84,7 +84,7 @@ export function RowMenu({ label, items }: { label: string; items: MenuItem[] }) 
             setOpen(true);
           }
         }}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-[#111827] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1A63F4]"
+        className="inline-flex h-11 w-11 items-center lg:h-7 lg:w-7 justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--blue)]"
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
@@ -112,8 +112,8 @@ export function RowMenu({ label, items }: { label: string; items: MenuItem[] }) 
                   item.onSelect();
                 }}
                 className={cx(
-                  "block w-full px-3 py-1.5 text-left text-sm focus:outline-none",
-                  item.danger ? "text-red-700 hover:bg-red-50 focus:bg-red-50" : "text-[#111827] hover:bg-slate-100 focus:bg-slate-100"
+                  "block min-h-11 w-full px-3 py-2.5 text-left text-sm focus:outline-none lg:min-h-0 lg:py-1.5",
+                  item.danger ? "text-red-700 hover:bg-red-50 focus:bg-red-50" : "text-[var(--ink)] hover:bg-slate-100 focus:bg-slate-100"
                 )}
               >
                 {item.label}

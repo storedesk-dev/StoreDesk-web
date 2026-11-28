@@ -4,6 +4,8 @@ import {
   AppUserModel,
   LicenseModel,
   LoginThrottleModel,
+  PortalSessionModel,
+  PortalSignupModel,
   TenantStoreModel,
   UserAssignmentModel
 } from "@/models/ControlPlane";
@@ -177,8 +179,8 @@ export const ATTEMPTS_PER_EMAIL = 5;
  * the same number and parallel attempts cannot slip past the limit. The same
  * shape the staff login uses (`lib/admin-auth.ts`), against its own keys.
  */
-async function countAttempt(key: string, now: Date): Promise<number> {
-  const expires = new Date(now.getTime() + WINDOW_MS);
+export async function countAttempt(key: string, now: Date, windowMs = WINDOW_MS): Promise<number> {
+  const expires = new Date(now.getTime() + windowMs);
   const live = { $gt: ["$expiresAt", now] };
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -332,6 +334,8 @@ export async function resetPassword(rawCredential: string, password: string): Pr
   user.resetSecretHash = undefined;
   if (user.status === "pending_enrollment") user.status = "active";
   await user.save();
+  // Every portal session signed in with the old password ends here.
+  await PortalSessionModel.deleteMany({ appUserId });
 
   await writeAudit({
     actorType: "app_user",
@@ -383,6 +387,62 @@ export async function verifyEmail(rawCredential: string): Promise<Account> {
     targetId: appUserId
   });
   return account(user as unknown as Doc);
+}
+
+// ── a customer-portal sign-up becoming an account ────────────────────────────
+
+/** The marker portal-made rows carry in `createdByAdminId`: no staff member made them. */
+export const PORTAL_ACTOR = "portal";
+
+/**
+ * Use a portal sign-up's emailed link (lib/portal.ts): the pending row is taken and deleted in one
+ * step, so a link works once, and the account is made from it — active, email login, the address
+ * proved — with the password chosen on the verify page. The password is never taken at sign-up:
+ * a second sign-up for the same address could otherwise replace it before the owner clicks.
+ *
+ * Never touches an existing login: if the address got an account in between (an admin added the
+ * person), the link is simply spent and answers TOKEN_INVALID like any used link.
+ */
+export async function createAccountFromSignup(tokenHash: string, password: string): Promise<Account> {
+  await connectDb();
+  const invalid = () => new ControlPlaneError(400, "TOKEN_INVALID", "This link has expired or was already used.");
+  // A made-up token costs one indexed lookup, not an argon2 hash.
+  if (!(await PortalSignupModel.exists({ tokenHash, expiresAt: { $gt: new Date() } }))) throw invalid();
+  // Hashed before the row is taken, so a slow hash can't leave the link spent and no account made.
+  const passwordHash = await hashSecret(password);
+  const signup = (await PortalSignupModel.findOneAndDelete({ tokenHash, expiresAt: { $gt: new Date() } }).lean()) as Doc | null;
+  if (!signup) throw invalid();
+  const email = normalizeEmail(text(signup.email));
+  if (await AppUserModel.exists({ email })) throw invalid();
+
+  const appUserId = publicId("appu");
+  const now = new Date();
+  try {
+    await AppUserModel.create({
+      appUserId,
+      email,
+      name: text(signup.name) || undefined,
+      passwordHash,
+      passwordChangedAt: now,
+      passwordSetBy: "user",
+      status: "active",
+      loginType: "email",
+      emailVerifiedAt: now,
+      createdByAdminId: PORTAL_ACTOR
+    });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) throw invalid();
+    throw error;
+  }
+  await writeAudit({
+    actorType: "app_user",
+    actorId: appUserId,
+    action: "portal.signup_verified",
+    targetType: "app_user",
+    targetId: appUserId,
+    metadata: { email }
+  });
+  return { appUserId, email, name: text(signup.name) || null, status: "active", emailVerified: true };
 }
 
 /** Every id this account can be addressed by, for the P2 projection into Supabase. */

@@ -41,7 +41,8 @@ export function setupKeyEmail(message: SetupKeyMessage): EmailSpec {
     body: [
       `Hello ${message.recipientName},`,
       `${message.organizationName} has set up StoreDesk for ${message.storeName}. Here is the key you need to finish installing it on the store's back-office PC.`,
-      "Download StoreDesk on that PC, run the installer, open it, and paste the key above when it asks."
+      "Download StoreDesk on that PC, run the installer, open it, and paste the key above when it asks.",
+      `Your setup key is also in the portal, ${(process.env.PORTAL_HOST?.trim() || "portal.storedesk.net").toLowerCase()}, on your store's page, so you can read it there any time.`
     ],
     callout: { label: "Setup key", value: message.setupKey },
     action: { label: "Download StoreDesk", url: `https://${SITE.domain}/download` },
@@ -197,6 +198,88 @@ export function installationReplacedEmailText(message: InstallationReplacedMessa
 }
 
 
+// ── Customer portal ──────────────────────────────────────────────────────────
+
+export type PortalVerifyMessage = {
+  to: string;
+  /** `https://<portal host>/verify?token=…`; the page sends the token only when the person presses a button. */
+  url: string;
+};
+
+/** The first message a new portal sign-up gets. Nothing exists until the link is used. */
+export function portalVerifyEmail(message: PortalVerifyMessage): EmailSpec {
+  return {
+    preheader: "Confirm your email to finish creating your StoreDesk account",
+    heading: "Confirm your email",
+    body: [
+      "Hello,",
+      "Thanks for signing up for StoreDesk. Press the button below to confirm this is your email address and choose your password. Then you can add your store."
+    ],
+    action: { label: "Confirm your email", url: message.url },
+    footnote: [
+      "The link works once and runs out in 24 hours. If it runs out, just sign up again.",
+      "If you did not sign up, you can ignore this email. No account is made until the link is used."
+    ]
+  };
+}
+
+export type PortalExistingAccountMessage = {
+  to: string;
+  name: string | null;
+  signInUrl: string;
+  resetUrl: string;
+};
+
+/**
+ * Somebody signed up with an address that already has an account. The sign-up page says "check
+ * your email" either way, so it can't be used to find out who has an account; this message is where
+ * the owner of the address learns which it was. Their login is not changed.
+ */
+export function portalExistingAccountEmail(message: PortalExistingAccountMessage): EmailSpec {
+  return {
+    preheader: "You already have a StoreDesk account",
+    heading: "You already have an account",
+    body: [
+      `Hello ${message.name ?? "there"},`,
+      `Someone tried to create a StoreDesk account for ${message.to}. This address already has one, so nothing was changed.`,
+      "Sign in with your email and your password. If you have forgotten the password, you can choose a new one."
+    ],
+    action: { label: "Sign in", url: message.signInUrl },
+    footnote: [
+      `Forgot your password? Choose a new one at ${message.resetUrl}`,
+      "If this was not you, you can ignore this email. Your account and password are the same as before."
+    ]
+  };
+}
+
+export type LicenceRequestedMessage = {
+  to: string;
+  storeName: string;
+  storeId: string;
+  ownerName: string;
+  ownerEmail: string;
+  plan: string;
+  term: string;
+  note: string | null;
+};
+
+const TERM_WORDS: Record<string, string> = { "1y": "1 year", "5y": "5 years", other: "something else" };
+
+/** To the StoreDesk team: an owner pressed "Apply for a licence" in the portal. */
+export function licenceRequestedEmail(message: LicenceRequestedMessage): EmailSpec {
+  return {
+    preheader: `Licence requested for ${message.storeName}`,
+    heading: `Licence requested for ${message.storeName}`,
+    body: [
+      `Store: ${message.storeName} (${message.storeId})`,
+      `Owner: ${message.ownerName || message.ownerEmail} <${message.ownerEmail}>`,
+      `Plan: ${message.plan === "custom" ? "Custom" : "Standard"}, for ${TERM_WORDS[message.term] ?? message.term}`,
+      ...(message.note ? [`Note: ${message.note}`] : []),
+      "Grant it from the store's licence card in the admin console. Granting it closes the request."
+    ]
+  };
+}
+
 export type DeliveryResult = {
   provider: string;
   messageId: string;
@@ -207,6 +290,9 @@ export interface EmailProvider {
   sendInvitation(message: InvitationMessage): Promise<DeliveryResult>;
   sendInstallationReplaced(message: InstallationReplacedMessage): Promise<DeliveryResult>;
   sendPasswordReset(message: PasswordResetMessage): Promise<DeliveryResult>;
+  sendPortalVerify(message: PortalVerifyMessage): Promise<DeliveryResult>;
+  sendPortalExistingAccount(message: PortalExistingAccountMessage): Promise<DeliveryResult>;
+  sendLicenceRequested(message: LicenceRequestedMessage): Promise<DeliveryResult>;
 }
 
 class ResendEmailProvider implements EmailProvider {
@@ -282,6 +368,28 @@ class ResendEmailProvider implements EmailProvider {
       "Email provider rejected the password reset"
     );
   }
+
+  sendPortalVerify(message: PortalVerifyMessage): Promise<DeliveryResult> {
+    return this.send(message.to, "Confirm your email for StoreDesk", portalVerifyEmail(message), "Email provider rejected the sign-up email");
+  }
+
+  sendPortalExistingAccount(message: PortalExistingAccountMessage): Promise<DeliveryResult> {
+    return this.send(
+      message.to,
+      "You already have a StoreDesk account",
+      portalExistingAccountEmail(message),
+      "Email provider rejected the sign-up email"
+    );
+  }
+
+  sendLicenceRequested(message: LicenceRequestedMessage): Promise<DeliveryResult> {
+    return this.send(
+      message.to,
+      `Licence requested: ${message.storeName}`,
+      licenceRequestedEmail(message),
+      "Email provider rejected the licence request notice"
+    );
+  }
 }
 
 class UnconfiguredEmailProvider implements EmailProvider {
@@ -298,6 +406,18 @@ class UnconfiguredEmailProvider implements EmailProvider {
   }
 
   async sendPasswordReset(): Promise<DeliveryResult> {
+    throw new Error("Email provider is not configured");
+  }
+
+  async sendPortalVerify(): Promise<DeliveryResult> {
+    throw new Error("Email provider is not configured");
+  }
+
+  async sendPortalExistingAccount(): Promise<DeliveryResult> {
+    throw new Error("Email provider is not configured");
+  }
+
+  async sendLicenceRequested(): Promise<DeliveryResult> {
     throw new Error("Email provider is not configured");
   }
 }

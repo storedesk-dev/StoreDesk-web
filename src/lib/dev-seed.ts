@@ -1,5 +1,5 @@
 import { connectDb } from "@/lib/db";
-import { InternalAdminModel } from "@/models/ControlPlane";
+import { AppUserModel, InternalAdminModel, TenantStoreModel, UserAssignmentModel } from "@/models/ControlPlane";
 import { hashSecret, publicId, randomSecret } from "@/lib/control-plane-security";
 import type { InternalAdminActor } from "@/lib/admin-auth";
 import { createOrganization } from "@/lib/organizations";
@@ -14,7 +14,10 @@ import { issueStoreSetupKey } from "@/lib/setup";
  *   lottery, Google Sheets on), 17 and 88, with the four template roles and
  *   users of both kinds;
  * - Corner Mart Group, store-wise: Store 5 with its own license, Store 6
- *   Unlicensed.
+ *   Unlicensed;
+ * - Pine St, made in the customer portal: Store 9 with an open licence
+ *   request, owned by a portal sign-up (`portal`), so the admin's Needs
+ *   attention and the portal both have something to show.
  * Built through the same library calls the admin routes use. No tunnel is
  * created unless Cloudflare is configured.
  */
@@ -31,6 +34,8 @@ export type SeedResult = {
   stores: Array<{ storeId: string; organization: string; name: string; features: string; license: string }>;
   users: Array<{ email: string; kind: "managed" | "invite"; role: string; where: string; password?: string; invitationCode?: string }>;
   setupKey: { store: string; key: string; expiresAt: string | null } | null;
+  /** The portal owner's sign-in and their store (portal.localhost in dev). */
+  portal: { email: string; password: string; name: string; storeId: string; store: string; licenseRequest: string };
 };
 
 function readablePassword(): string {
@@ -144,20 +149,70 @@ export async function seedDevData(options: SeedOptions = {}): Promise<SeedResult
     timeZone: "America/New_York"
   });
 
+  // ── Pine St (customer portal) ──────────────────────────────────────────────
+  // What a portal sign-up leaves behind: a hidden organization, an unlicensed
+  // store with no tunnel yet, its owner, and an open licence request. Built
+  // with the admin calls, then marked as the portal's (createdVia, an email
+  // login that proved its address); the portal routes write the same shape.
+  const { organization: pine } = await createOrganization(admin, {
+    name: "Pine St",
+    slug: "pine-st",
+    billingEmail: "dana@pine-st.test"
+  });
+  const { store: nine } = await createStore(admin, pine.organizationId, {
+    name: "Store 9 · Pine St",
+    address: "9 Pine St, Macon, GA 31201",
+    contactEmail: "dana@pine-st.test",
+    timeZone: "America/New_York"
+  });
+  const portalEmail = "dana@pine-st.test";
+  const { user: portalOwner } = await addUser(admin, pine.organizationId, {
+    mode: "managed",
+    email: portalEmail,
+    name: "Dana (portal owner)",
+    password: userPassword,
+    assignments: [{ storeId: nine.storeId, role: "org_admin" }]
+  });
+  const requestedAt = new Date();
+  // Portal-made rows have no admin: createdByAdminId is the literal "portal".
+  await AppUserModel.updateOne(
+    { appUserId: portalOwner.appUserId },
+    { $set: { loginType: "email", passwordSetBy: "user", emailVerifiedAt: requestedAt, createdByAdminId: "portal" } }
+  );
+  await UserAssignmentModel.updateMany({ appUserId: portalOwner.appUserId }, { $set: { createdByAdminId: "portal" } });
+  await TenantStoreModel.updateOne(
+    { storeId: nine.storeId },
+    {
+      $set: {
+        createdVia: "portal",
+        addressParts: { line1: "9 Pine St", city: "Macon", state: "GA", zip: "31201" },
+        licenseRequest: {
+          requestedAt,
+          requestedBy: portalOwner.appUserId,
+          plan: "standard",
+          term: "1y",
+          note: "Opening next month"
+        }
+      }
+    }
+  );
+
   const own = (store: { license?: { licenseNumber: string } | null }) =>
     store.license ? `own license ${store.license.licenseNumber}` : "Unlicensed";
   return {
     admin: { email: adminEmail, password: adminPassword },
     organizations: [
       { organizationId, name: organization.name, slug: organization.slug, licensing: "a license per store" },
-      { organizationId: corner.organizationId, name: corner.name, slug: corner.slug, licensing: "a license per store" }
+      { organizationId: corner.organizationId, name: corner.name, slug: corner.slug, licensing: "a license per store" },
+      { organizationId: pine.organizationId, name: pine.name, slug: pine.slug, licensing: "a license per store" }
     ],
     stores: [
       { storeId: main.storeId, organization: organization.name, name: main.name, features: "fuel, lottery, Google Sheets", license: own(main) },
       { storeId: elm.storeId, organization: organization.name, name: elm.name, features: "none", license: own(elm) },
       { storeId: hwy.storeId, organization: organization.name, name: hwy.name, features: "none", license: own(hwy) },
       { storeId: five.storeId, organization: corner.name, name: five.name, features: "none", license: own(five) },
-      { storeId: six.storeId, organization: corner.name, name: six.name, features: "none", license: own(six) }
+      { storeId: six.storeId, organization: corner.name, name: six.name, features: "none", license: own(six) },
+      { storeId: nine.storeId, organization: pine.name, name: nine.name, features: "none", license: "Unlicensed, licence requested (standard, 1 year)" }
     ],
     users: [
       { email: owner, kind: "managed", role: "Organization Admin", where: "every Example Retail store", password: userPassword },
@@ -170,6 +225,14 @@ export async function seedDevData(options: SeedOptions = {}): Promise<SeedResult
         invitationCode: invited.invitationCode ?? undefined
       }
     ],
-    setupKey: key.setupKey ? { store: main.name, key: key.setupKey, expiresAt: key.expiresAt } : null
+    setupKey: key.setupKey ? { store: main.name, key: key.setupKey, expiresAt: key.expiresAt } : null,
+    portal: {
+      email: portalEmail,
+      password: userPassword,
+      name: "Dana (portal owner)",
+      storeId: nine.storeId,
+      store: nine.name,
+      licenseRequest: "standard, 1 year: Opening next month"
+    }
   };
 }

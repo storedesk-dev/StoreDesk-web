@@ -111,7 +111,8 @@ export async function mintReusableKey(input: {
   contactEmail: string;
   status: "shown" | "sent";
   deliveryReason: string;
-  adminId: string;
+  /** The staff member who issued it; left out when the store's owner did, in the portal. */
+  adminId?: string;
 }) {
   await connectDb();
   await SetupKeyModel.updateMany(
@@ -137,6 +138,24 @@ function readKey(key: Doc): string | null {
   const plaintext = openStoreSecret(key.sealedSecret ? String(key.sealedSecret) : null);
   // A sealed value that opens to another key's text is never shown.
   return plaintext && plaintext.startsWith(`${String(key.keyId)}.`) ? plaintext : null;
+}
+
+/**
+ * The store's open reusable key in clear, for a caller that has already decided the reader may see
+ * it and audits the read itself (the customer portal's owner). Null when the store has no open
+ * reusable key; 409 SETUP_KEY_NOT_READABLE when it has one that can't be opened.
+ */
+export async function readOpenStoreKey(
+  organizationId: string,
+  storeId: string
+): Promise<{ keyId: string; setupKey: string; workerInstallationId: string } | null> {
+  const key = await openReusableKey({ organizationId, storeId });
+  if (!key) return null;
+  const setupKey = readKey(key);
+  if (!setupKey) {
+    throw new ControlPlaneError(409, SETUP_KEY_NOT_READABLE, "This store's setup key can't be shown. Contact StoreDesk for a new one.");
+  }
+  return { keyId: String(key.keyId), setupKey, workerInstallationId: String(key.workerInstallationId) };
 }
 
 /**

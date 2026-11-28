@@ -219,7 +219,7 @@ function codeOnly(file: string): string {
     .replace(/^\s*\/\/.*$/gm, "");
 }
 
-const DOWNLOAD_PAGE_FILES = ["src/app/download/page.tsx", "src/app/download/DownloadClient.tsx", "src/lib/release.ts"];
+const DOWNLOAD_PAGE_FILES = ["src/app/download/page.tsx", "src/lib/release.ts"];
 
 describe("the download page", () => {
   it("hard-codes no checksum and no version", () => {
