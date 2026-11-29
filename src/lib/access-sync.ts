@@ -59,7 +59,7 @@ export type AccessSyncBody = {
     tunnelUrl: string | null;
     /** The store's features; pages that need one it lacks are refused at this store. */
     capabilities: StoreCapabilities;
-    /** Lottery, integrations (no secrets) and time zone. */
+    /** Lottery, report mapping (always all six keys), integrations (no secrets) and time zone. */
     settings: ReturnType<typeof syncSettingsView>;
     settingsVersion: number;
   };

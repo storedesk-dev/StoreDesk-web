@@ -218,7 +218,18 @@ export interface StoreSettings {
     };
     gtc: { status: "coming_soon" };
   };
+  /** Admin-only: which figures StoreDesk takes from the register's reports. All off until supported. */
+  reportMapping: ReportMapping;
   timeZone: string | null;
+}
+
+export interface ReportMapping {
+  lotterySalesFromRegister: boolean;
+  lotteryPayoutFromRegister: boolean;
+  ebtFromRegister: boolean;
+  checksFromRegister: boolean;
+  driveOffsFromRegister: boolean;
+  cardFlagWarning: boolean;
 }
 
 export interface StoreSettingsResponse {

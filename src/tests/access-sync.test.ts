@@ -108,6 +108,15 @@ describe("buildAccessSyncBody", () => {
       settings: {
         storedesk: { appEnabled: true },
         lottery: { setupMode: null },
+        // Not supported yet: every switch off, and all six keys always sent.
+        reportMapping: {
+          lotterySalesFromRegister: false,
+          lotteryPayoutFromRegister: false,
+          ebtFromRegister: false,
+          checksFromRegister: false,
+          driveOffsFromRegister: false,
+          cardFlagWarning: false
+        },
         integrations: {
           googleSheets: { enabled: false, spreadsheetUrl: null, spreadsheetId: null, sheetName: null, headerRow: 1 },
           gtc: { status: "coming_soon" }
@@ -208,6 +217,17 @@ describe("access sync version", () => {
     const withZone = build({ store: { ...store, settings: { timeZone: "America/Chicago" } } });
     expect(withZone.store.settings.timeZone).toBe("America/Chicago");
     expect(withZone.version).not.toBe(base);
+    // A partial stored section still reaches the store with all six keys.
+    const withMapping = build({ store: { ...store, settings: { reportMapping: { ebtFromRegister: true, cardFlagWarning: true } } } });
+    expect(withMapping.store.settings.reportMapping).toEqual({
+      lotterySalesFromRegister: false,
+      lotteryPayoutFromRegister: false,
+      ebtFromRegister: true,
+      checksFromRegister: false,
+      driveOffsFromRegister: false,
+      cardFlagWarning: true
+    });
+    expect(withMapping.version).not.toBe(base);
   });
 });
 

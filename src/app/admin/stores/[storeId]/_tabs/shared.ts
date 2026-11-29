@@ -39,6 +39,15 @@ export function withDefaults(s: Partial<StoreSettings> | null | undefined): Stor
       },
       gtc: { status: "coming_soon" }
     },
+    // Missing means off: these figures are not supported yet, so only true turns one on.
+    reportMapping: {
+      lotterySalesFromRegister: s?.reportMapping?.lotterySalesFromRegister === true,
+      lotteryPayoutFromRegister: s?.reportMapping?.lotteryPayoutFromRegister === true,
+      ebtFromRegister: s?.reportMapping?.ebtFromRegister === true,
+      checksFromRegister: s?.reportMapping?.checksFromRegister === true,
+      driveOffsFromRegister: s?.reportMapping?.driveOffsFromRegister === true,
+      cardFlagWarning: s?.reportMapping?.cardFlagWarning === true
+    },
     timeZone: s?.timeZone ?? null
   };
 }

@@ -32,6 +32,24 @@ export type GoogleSheetsSettings = {
   headerRow: number;
 };
 
+/**
+ * Report-mapping behaviours of the store's service: whether it takes each figure from the
+ * register's reports, and whether it warns about a card/cash mix-up. Not supported yet (owner,
+ * 2026-11-28): admin-only, every one off unless StoreDesk staff turn it on for a store. The
+ * store owner's portal neither shows nor sets it. A missing value (older documents) reads as false.
+ */
+export const REPORT_MAPPING_KEYS = [
+  "lotterySalesFromRegister",
+  "lotteryPayoutFromRegister",
+  "ebtFromRegister",
+  "checksFromRegister",
+  "driveOffsFromRegister",
+  "cardFlagWarning"
+] as const;
+
+export type ReportMappingKey = (typeof REPORT_MAPPING_KEYS)[number];
+export type ReportMappingSettings = Record<ReportMappingKey, boolean>;
+
 export type StoreSettings = {
   capabilities: StoreCapabilities;
   /**
@@ -42,6 +60,8 @@ export type StoreSettings = {
    */
   storedesk: { appEnabled: boolean };
   lottery: { setupMode: null };
+  /** Admin-only; see ReportMappingSettings. */
+  reportMapping: ReportMappingSettings;
   integrations: {
     googleSheets: GoogleSheetsSettings;
     gtc: { status: "coming_soon" };
@@ -54,6 +74,14 @@ export function defaultStoreSettings(): StoreSettings {
     capabilities: { lottery: null, coam: null, fuel: null, ebt: null, moneyOrder: null, prepaidGift: null },
     storedesk: { appEnabled: true },
     lottery: { setupMode: null },
+    reportMapping: {
+      lotterySalesFromRegister: false,
+      lotteryPayoutFromRegister: false,
+      ebtFromRegister: false,
+      checksFromRegister: false,
+      driveOffsFromRegister: false,
+      cardFlagWarning: false
+    },
     integrations: {
       googleSheets: { enabled: false, spreadsheetUrl: null, spreadsheetId: null, sheetName: null, headerRow: 1 },
       gtc: { status: "coming_soon" }
@@ -91,6 +119,7 @@ export function parseSpreadsheetUrl(url: string | null | undefined): string | nu
 export function normalizeStoreSettings(raw: unknown): StoreSettings {
   const source = record(raw);
   const capabilities = record(source.capabilities);
+  const reportMapping = record(source.reportMapping);
   const sheets = record(record(source.integrations).googleSheets);
   const headerRow = sheets.headerRow;
   const spreadsheetUrl = text(sheets.spreadsheetUrl);
@@ -109,6 +138,15 @@ export function normalizeStoreSettings(raw: unknown): StoreSettings {
     // deploys. Lottery is the other way round — nothing has it until somebody says so.
     storedesk: { appEnabled: record(source.storedesk).appEnabled !== false },
     lottery: { setupMode: null },
+    // Off unless a stored literal true: not supported yet, so nothing has it until staff say so.
+    reportMapping: {
+      lotterySalesFromRegister: reportMapping.lotterySalesFromRegister === true,
+      lotteryPayoutFromRegister: reportMapping.lotteryPayoutFromRegister === true,
+      ebtFromRegister: reportMapping.ebtFromRegister === true,
+      checksFromRegister: reportMapping.checksFromRegister === true,
+      driveOffsFromRegister: reportMapping.driveOffsFromRegister === true,
+      cardFlagWarning: reportMapping.cardFlagWarning === true
+    },
     integrations: {
       googleSheets: {
         enabled: sheets.enabled === true,
@@ -146,6 +184,8 @@ export function storeCapabilities(store: { settings?: unknown } | null | undefin
  * fields a GET returns (`spreadsheetId`, `spreadsheetUrl`, `sheetName`,
  * `headerRow`) may be echoed back and are ignored: the store PC reports them.
  * `gtc` may be echoed back too and is ignored ("coming soon").
+ *
+ * `reportMapping` is the whole section: all six switches, nothing else.
  */
 const Ignored = z.unknown().optional();
 
@@ -166,6 +206,17 @@ export const StoreSettingsUpdateSchema = z
       .optional(),
     storedesk: z.object({ appEnabled: z.boolean().optional() }).strict().optional(),
     lottery: z.object({ setupMode: z.null().optional() }).strict().optional(),
+    reportMapping: z
+      .object({
+        lotterySalesFromRegister: z.boolean(),
+        lotteryPayoutFromRegister: z.boolean(),
+        ebtFromRegister: z.boolean(),
+        checksFromRegister: z.boolean(),
+        driveOffsFromRegister: z.boolean(),
+        cardFlagWarning: z.boolean()
+      })
+      .strict()
+      .optional(),
     integrations: z
       .object({
         googleSheets: z
@@ -204,6 +255,7 @@ export function applySettingsUpdate(
     next.storedesk = { appEnabled: update.storedesk.appEnabled ?? next.storedesk.appEnabled };
   }
   if (update.lottery) next.lottery = { setupMode: null };
+  if (update.reportMapping) next.reportMapping = { ...update.reportMapping };
   const sheets = update.integrations?.googleSheets;
   // The switch only: the sheet the store PC reported is kept as it is.
   if (sheets) next.integrations.googleSheets = { ...next.integrations.googleSheets, enabled: sheets.enabled };
@@ -214,6 +266,7 @@ export function applySettingsUpdate(
   if (canonicalJson(before.capabilities) !== canonicalJson(next.capabilities)) changed.push("capabilities");
   if (canonicalJson(before.storedesk) !== canonicalJson(next.storedesk)) changed.push("storedesk");
   if (canonicalJson(before.lottery) !== canonicalJson(next.lottery)) changed.push("lottery");
+  if (canonicalJson(before.reportMapping) !== canonicalJson(next.reportMapping)) changed.push("reportMapping");
   if (canonicalJson(before.integrations) !== canonicalJson(next.integrations)) changed.push("integrations");
   if (before.timeZone !== next.timeZone) changed.push("timeZone");
   return { settings: next, changed };
@@ -224,6 +277,7 @@ export function syncSettingsView(settings: StoreSettings) {
   return {
     storedesk: settings.storedesk,
     lottery: settings.lottery,
+    reportMapping: settings.reportMapping,
     integrations: settings.integrations,
     timeZone: settings.timeZone
   };

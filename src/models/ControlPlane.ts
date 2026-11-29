@@ -147,6 +147,18 @@ const StoreSettingsSchema = new Schema(
     storedesk: {
       appEnabled: { type: Boolean, default: true }
     },
+    // Whether the store's service takes these figures from the register's reports, and whether
+    // it warns about a card/cash mix-up. Not supported yet (owner, 2026-11-28): admin-only, off
+    // unless StoreDesk staff turn one on. Older documents have no path; a missing value reads as
+    // false (normalizeStoreSettings).
+    reportMapping: {
+      lotterySalesFromRegister: { type: Boolean, default: false },
+      lotteryPayoutFromRegister: { type: Boolean, default: false },
+      ebtFromRegister: { type: Boolean, default: false },
+      checksFromRegister: { type: Boolean, default: false },
+      driveOffsFromRegister: { type: Boolean, default: false },
+      cardFlagWarning: { type: Boolean, default: false }
+    },
     lottery: {
       // The recording choices are "Coming soon"; null until one ships.
       setupMode: { type: String, default: null },

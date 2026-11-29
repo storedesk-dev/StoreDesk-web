@@ -540,7 +540,12 @@ export async function updateStoreSettings(
     action: "store.settings.update",
     targetType: "store",
     targetId: storeId,
-    metadata: { changed, settingsVersion: version + 1, capabilities: settings.capabilities }
+    metadata: {
+      changed,
+      settingsVersion: version + 1,
+      capabilities: settings.capabilities,
+      reportMapping: settings.reportMapping
+    }
   });
   scheduleNotify({ organizationId, storeId, reason: "store.settings.update" });
   return { settings, settingsVersion: version + 1, googleClientEmail: googleServiceAccountEmail() };

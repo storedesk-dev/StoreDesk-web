@@ -29,6 +29,15 @@ setupMemoryMongo();
 const SHEET_ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
 const SHEET = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit#gid=0`;
 const OTHER_ID = "1ZzSomeoneElsesSheet00000000000000000";
+/** Report mapping is not supported yet (owner, 2026-11-28): every switch off unless staff turn it on. */
+const ALL_OFF = {
+  lotterySalesFromRegister: false,
+  lotteryPayoutFromRegister: false,
+  ebtFromRegister: false,
+  checksFromRegister: false,
+  driveOffsFromRegister: false,
+  cardFlagWarning: false
+};
 let admin: TestAdmin;
 let params: { organizationId: string; storeId: string };
 let seeded: Awaited<ReturnType<typeof seedOrganization>>;
@@ -53,6 +62,7 @@ describe("GET …/settings", () => {
         capabilities: { lottery: null, coam: null, fuel: null, ebt: null, moneyOrder: null, prepaidGift: null },
         storedesk: { appEnabled: true },
         lottery: { setupMode: null },
+        reportMapping: ALL_OFF,
         integrations: {
           googleSheets: { enabled: false, spreadsheetUrl: null, spreadsheetId: null, sheetName: null, headerRow: 1 },
           gtc: { status: "coming_soon" }
@@ -70,6 +80,7 @@ describe("GET …/settings", () => {
     const res = await call(getSettings, request("GET", "/", { token: admin.token }), params);
     expect(res.body.settingsVersion).toBe(1);
     expect(res.body.settings.capabilities.fuel).toBeNull();
+    expect(res.body.settings.reportMapping).toEqual(ALL_OFF);
     const saved = await put({ settingsVersion: 1, settings: { capabilities: { fuel: true, lottery: false, coam: false, ebt: false, moneyOrder: false, prepaidGift: false } } });
     expect(saved.status).toBe(200);
     expect(saved.body.settingsVersion).toBe(2);
@@ -128,6 +139,52 @@ describe("PUT …/settings", () => {
     const res = await put({ settingsVersion: 1, settings: { lottery: { rackSize: 50 } } });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("REQUEST_INVALID");
+  });
+
+  it("reads a store with settings but no report mapping (an older build) as every switch off", async () => {
+    await TenantStoreModel.collection.updateOne({ storeId: params.storeId }, { $unset: { "settings.reportMapping": 1 } });
+    const res = await call(getSettings, request("GET", "/", { token: admin.token }), params);
+    expect(res.status).toBe(200);
+    expect(res.body.settings.reportMapping).toEqual(ALL_OFF);
+  });
+
+  it("saves the admin-only report mapping switches, audits them and notifies the store", async () => {
+    const mapping = { ...ALL_OFF, lotterySalesFromRegister: true, cardFlagWarning: true };
+    const res = await put({ settingsVersion: 1, settings: { reportMapping: mapping } });
+    expect(res.status).toBe(200);
+    expect(res.body.settingsVersion).toBe(2);
+    expect(res.body.settings.reportMapping).toEqual(mapping);
+    const read = await call(getSettings, request("GET", "/", { token: admin.token }), params);
+    expect(read.body.settings.reportMapping).toEqual(mapping);
+    const audit = await lastAudit("store.settings.update");
+    expect(audit?.metadata).toMatchObject({ changed: ["reportMapping"], settingsVersion: 2, reportMapping: mapping });
+    expect(scheduleNotify).toHaveBeenCalledWith({ ...params, reason: "store.settings.update" });
+
+    // The same values again change nothing: no new version, no audit, no notify.
+    vi.mocked(scheduleNotify).mockClear();
+    const same = await put({ settingsVersion: 2, settings: { reportMapping: mapping } });
+    expect(same.status).toBe(200);
+    expect(same.body.settingsVersion).toBe(2);
+    expect(scheduleNotify).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown key in the report mapping section", async () => {
+    const res = await put({ settingsVersion: 1, settings: { reportMapping: { ...ALL_OFF, salesTaxFromRegister: true } } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("REQUEST_INVALID");
+  });
+
+  it("refuses a partial report mapping section: all six switches or none", async () => {
+    const partial: Record<string, boolean> = { ...ALL_OFF };
+    delete partial.cardFlagWarning;
+    const res = await put({ settingsVersion: 1, settings: { reportMapping: { ...partial, ebtFromRegister: true } } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("REQUEST_INVALID");
+    const notBoolean = await put({ settingsVersion: 1, settings: { reportMapping: { ...ALL_OFF, ebtFromRegister: "yes" } } });
+    expect(notBoolean.status).toBe(400);
+    const read = await call(getSettings, request("GET", "/", { token: admin.token }), params);
+    expect(read.body.settings.reportMapping).toEqual(ALL_OFF);
+    expect(read.body.settingsVersion).toBe(1);
   });
 
   it("answers 409 SETTINGS_VERSION_CONFLICT with the current settings for a stale version", async () => {
@@ -238,6 +295,17 @@ describe("what the store receives, and suspension (P12)", () => {
     expect(second.body.store.capabilities.fuel).toBe(true);
     expect(second.body.store.settings.integrations.googleSheets.enabled).toBe(true);
     expect(second.body.store.settingsVersion).toBe(2);
+    expect(second.body.version).not.toBe(first.body.version);
+  });
+
+  it("carries the report mapping switches, all six and off by default, and a change bumps the version", async () => {
+    const pc = await activatePc(params.organizationId, params.storeId);
+    const first = await pull(pc.token);
+    expect(first.body.store.settings.reportMapping).toEqual(ALL_OFF);
+    const mapping = { ...ALL_OFF, ebtFromRegister: true, driveOffsFromRegister: true };
+    expect((await put({ settingsVersion: 1, settings: { reportMapping: mapping } })).status).toBe(200);
+    const second = await pull(pc.token);
+    expect(second.body.store.settings.reportMapping).toEqual(mapping);
     expect(second.body.version).not.toBe(first.body.version);
   });
 

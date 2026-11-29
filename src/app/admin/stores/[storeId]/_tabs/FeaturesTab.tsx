@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { StoreCapability } from "@/config/pages";
 import { Button, Card, Chip, ErrorBanner, Notice, Spinner, Switch, cx, stickyActions } from "../../../_components/ui";
+import type { ReportMapping } from "../../../_lib/api";
 import { useStoreSettings, type StoreTabProps } from "./shared";
 
 /**
@@ -25,11 +26,35 @@ const FEATURES: Array<{ key: StoreCapability; label: string; description: string
   { key: "prepaidGift", label: "Sells prepaid and gift cards", description: "One bucket for phone cards, prepaid cards and gift cards." }
 ];
 
+/**
+ * Admin only, all off by default (owner decision 2026-11-28): these figures are not supported yet,
+ * so they stay off unless StoreDesk staff turn them on for a store. `needs` names the capability a
+ * row depends on; its hint turns amber when the row is on without it, but saving is not blocked.
+ */
+const REPORT_MAPPING: Array<{ key: keyof ReportMapping; label: string; hint?: string; needs?: StoreCapability }> = [
+  { key: "lotterySalesFromRegister", label: "Lottery sales from register", hint: "Needs Has lottery.", needs: "lottery" },
+  { key: "lotteryPayoutFromRegister", label: "Lottery payout from register", hint: "Needs Has lottery.", needs: "lottery" },
+  { key: "ebtFromRegister", label: "EBT from register", hint: "Needs Takes EBT.", needs: "ebt" },
+  { key: "checksFromRegister", label: "Checks from register" },
+  { key: "driveOffsFromRegister", label: "Drive-offs from register" },
+  { key: "cardFlagWarning", label: "Card or cash mix-up warning", hint: "Warns when a payment type's card flag disagrees with its mapping." }
+];
+
+const REPORT_MAPPING_OFF: ReportMapping = {
+  lotterySalesFromRegister: false,
+  lotteryPayoutFromRegister: false,
+  ebtFromRegister: false,
+  checksFromRegister: false,
+  driveOffsFromRegister: false,
+  cardFlagWarning: false
+};
+
 type Answer = boolean | null;
 type Draft = {
   caps: Record<StoreCapability, Answer>;
   googleSheets: boolean;
   storeDeskApp: boolean;
+  reportMapping: ReportMapping;
 };
 
 export function FeaturesTab({ storeId }: StoreTabProps) {
@@ -37,14 +62,16 @@ export function FeaturesTab({ storeId }: StoreTabProps) {
   const [draft, setDraft] = useState<Draft>({
     caps: { fuel: null, lottery: null, coam: null, ebt: null, moneyOrder: null, prepaidGift: null },
     googleSheets: false,
-    storeDeskApp: true
+    storeDeskApp: true,
+    reportMapping: REPORT_MAPPING_OFF
   });
 
   const saved: Draft | null = settings.data
     ? {
         caps: settings.data.settings.capabilities,
         googleSheets: settings.data.settings.integrations.googleSheets.enabled,
-        storeDeskApp: settings.data.settings.storedesk.appEnabled
+        storeDeskApp: settings.data.settings.storedesk.appEnabled,
+        reportMapping: settings.data.settings.reportMapping
       }
     : null;
 
@@ -53,7 +80,8 @@ export function FeaturesTab({ storeId }: StoreTabProps) {
       setDraft({
         caps: settings.data.settings.capabilities,
         googleSheets: settings.data.settings.integrations.googleSheets.enabled,
-        storeDeskApp: settings.data.settings.storedesk.appEnabled
+        storeDeskApp: settings.data.settings.storedesk.appEnabled,
+        reportMapping: settings.data.settings.reportMapping
       });
     }
   }, [settings.data]);
@@ -66,7 +94,8 @@ export function FeaturesTab({ storeId }: StoreTabProps) {
   const dirty =
     FEATURES.some((f) => draft.caps[f.key] !== saved.caps[f.key]) ||
     draft.googleSheets !== saved.googleSheets ||
-    draft.storeDeskApp !== saved.storeDeskApp;
+    draft.storeDeskApp !== saved.storeDeskApp ||
+    REPORT_MAPPING.some((r) => draft.reportMapping[r.key] !== saved.reportMapping[r.key]);
 
   function save() {
     void settings.save(
@@ -74,6 +103,7 @@ export function FeaturesTab({ storeId }: StoreTabProps) {
         ...s,
         capabilities: draft.caps,
         storedesk: { ...s.storedesk, appEnabled: draft.storeDeskApp },
+        reportMapping: draft.reportMapping,
         integrations: { ...s.integrations, googleSheets: { ...s.integrations.googleSheets, enabled: draft.googleSheets } }
       }),
       "Features saved"
@@ -152,9 +182,27 @@ export function FeaturesTab({ storeId }: StoreTabProps) {
                 value={draft.caps[f.key]}
                 onChange={(v) => setDraft((d) => ({ ...d, caps: { ...d.caps, [f.key]: v } }))}
               />
-
             </li>
           ))}
+        </SwitchGroup>
+
+        <SwitchGroup title="Report mapping" description="Figures StoreDesk takes from the register's reports. Off until supported.">
+          {REPORT_MAPPING.map((r) => {
+            const on = draft.reportMapping[r.key];
+            const unmet = on && r.needs !== undefined && draft.caps[r.needs] !== true;
+            return (
+              <li key={r.key} className="py-3">
+                <SwitchRow
+                  id={`map-${r.key}`}
+                  label={r.label}
+                  description={r.hint}
+                  warning={unmet}
+                  checked={on}
+                  onChange={(v) => setDraft((d) => ({ ...d, reportMapping: { ...d.reportMapping, [r.key]: v } }))}
+                />
+              </li>
+            );
+          })}
         </SwitchGroup>
 
         <SwitchGroup title="Integrations">
@@ -194,13 +242,14 @@ export function FeaturesTab({ storeId }: StoreTabProps) {
   );
 }
 
-function SwitchGroup({ title, children }: { title: string; children: ReactNode }) {
+function SwitchGroup({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="mb-4">
       <h3 id={headingId} className="text-[13px] font-semibold text-slate-600">
         {title}
       </h3>
+      {description ? <p className="text-[13px] text-slate-500">{description}</p> : null}
       <ul className="divide-y divide-slate-100">{children}</ul>
     </section>
   );
@@ -258,6 +307,7 @@ function SwitchRow({
   id,
   label,
   description,
+  warning,
   badge,
   checked,
   disabled,
@@ -265,7 +315,9 @@ function SwitchRow({
 }: {
   id: string;
   label: string;
-  description: string;
+  description?: string;
+  /** Shows the description in the warning tone: a feature it needs is not on. */
+  warning?: boolean;
   badge?: ReactNode;
   checked: boolean;
   disabled?: boolean;
@@ -274,15 +326,17 @@ function SwitchRow({
   const descId = `${id}-desc`;
   return (
     <div className="flex items-start gap-3">
-      <Switch id={id} label={label} describedBy={descId} checked={checked} disabled={disabled} onChange={onChange} />
+      <Switch id={id} label={label} describedBy={description ? descId : undefined} checked={checked} disabled={disabled} onChange={onChange} />
       <div>
         <label htmlFor={id} className={`flex items-center gap-2 text-sm font-semibold ${disabled ? "text-slate-500" : ""}`}>
           {label}
           {badge}
         </label>
-        <p id={descId} className="text-[13px] text-slate-500">
-          {description}
-        </p>
+        {description ? (
+          <p id={descId} className={cx("text-[13px]", warning ? "font-semibold text-amber-700" : "text-slate-500")}>
+            {description}
+          </p>
+        ) : null}
       </div>
     </div>
   );
